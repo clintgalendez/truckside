@@ -8,10 +8,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker. uv installs the right Pyth
 
 ```sh
 uv sync                  # create .venv with the app and dev tools
-cp .env.example .env     # then adjust if needed
 ```
-
-The README's quick start explains how to run the full stack.
 
 ## Checks
 
@@ -21,7 +18,6 @@ Run these before pushing; CI runs the same ones on every pull request.
 uv run ruff check        # lint
 uv run ruff format       # format
 uv run mypy              # strict type checks
-uv run pytest            # unit and integration tests (needs PostgreSQL)
 ```
 
 ## Workflow
