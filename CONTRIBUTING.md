@@ -4,7 +4,7 @@ Thanks for helping. This guide covers how changes are made, from issue to merge.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/) and Docker. uv installs the right Python version.
+You need [uv](https://docs.astral.sh/uv/). It installs the right Python version.
 
 ```sh
 uv sync                  # create .venv with the app and dev tools
