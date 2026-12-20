@@ -1,0 +1,36 @@
+{
+  "voice_notes": {
+    "wo-20417-voice-note.m4a": {
+      "transcript": "Closing out 2417. The outdoor unit's dual run capacitor was bulged and testing at 30 microfarads on the herm side, rated 45. I replaced it with a new 45/5 microfarad, 440 volt dual run capacitor. Compressor and fan started right up, and supply air came down to 54 degrees after 15 minutes. Nameplate photo is attached. The condenser coil is packed with cottonwood, so I'd recommend a coil cleaning visit in the spring. Not urgent."
+    },
+    "wo-20418-voice-note.m4a": {
+      "transcript": "Work order 2418, no hot water. The pilot wouldn't stay lit, so I replaced the thermocouple with a 24 inch universal thermocouple, relit the pilot and the burner is holding. Water was at 120 degrees at the kitchen tap when I left. The temperature and pressure relief valve is weeping a little into the drain line. It should be replaced soon, I'd say within a couple of weeks."
+    }
+  },
+  "photos": {
+    "wo-20417-nameplate.jpg": {
+      "kind": "nameplate",
+      "description": "Data plate of a split system heat pump outdoor unit, rated 208/230 V single phase, R-454B refrigerant.",
+      "make": "Aldermoor Climate",
+      "model_number": "AHP-4024S",
+      "serial_number": "2219K0447",
+      "legible": true
+    },
+    "wo-20417-new-capacitor.jpg": {
+      "kind": "completed_work",
+      "description": "Label of a new dual run capacitor rated 45 + 5 uF, 440 VAC, with HERM, FAN and C terminals.",
+      "make": null,
+      "model_number": null,
+      "serial_number": null,
+      "legible": true
+    },
+    "wo-20418-nameplate.jpg": {
+      "kind": "nameplate",
+      "description": "Data plate of a 40 gallon natural gas water heater rated at 40,000 BTU/hr input.",
+      "make": "Kestrelford Water Heaters",
+      "model_number": "KWH-40G-NV",
+      "serial_number": "W23-118842",
+      "legible": true
+    }
+  }
+}
