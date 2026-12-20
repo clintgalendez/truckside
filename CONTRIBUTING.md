@@ -1,0 +1,45 @@
+# Contributing
+
+Thanks for helping. This guide covers how changes are made, from issue to merge.
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/). It installs the right Python version.
+
+```sh
+uv sync                  # create .venv with the app and dev tools
+```
+
+## Checks
+
+Run these before pushing; CI runs the same ones on every pull request.
+
+```sh
+uv run ruff check        # lint
+uv run ruff format       # format
+uv run mypy              # strict type checks
+```
+
+## Workflow
+
+1. **Start from an issue.** Each unit of work has an issue with context, scope and acceptance
+   criteria. Open one with the feature or bug template if none exists.
+2. **Branch from `main`** using `<type>/<issue>-<short-description>`, for example
+   `feat/5-capture-page` or `fix/21-photo-rotation`.
+3. **Commit in small steps** using [Conventional Commits](https://www.conventionalcommits.org/):
+   `feat(capture): validate audio by content`, `fix(worker): …`, `docs: …`, `test: …`,
+   `ci: …`, `build: …`, `chore: …`.
+4. **Open a pull request** with the template: what changed, why, how it was tested, and
+   `Closes #N`. Keep it focused on one issue.
+5. **Merge when CI is green.** `main` is protected: changes land only through pull requests with
+   passing checks, and they are squash-merged so each issue becomes one commit on `main`.
+
+## Standards
+
+- Tests come with the change. Prefer tests that would catch a real regression over tests that
+  only raise coverage.
+- Validate input at trust boundaries (webhooks, uploads, forms, AI output) and handle errors
+  explicitly. Log with structlog key-value pairs, never with personal data or secrets.
+- Record significant or non-obvious decisions as an ADR in `docs/decisions/` (see ADR 1).
+- Update `CHANGELOG.md` under `Unreleased` for user-visible changes.
+- Never commit secrets, tokens or real personal data. All sample data must be synthetic.
