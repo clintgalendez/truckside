@@ -5,10 +5,22 @@ description = "Turn a field technician's voice note and photos into a reviewed j
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.15"
-dependencies = []
+dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.168.3",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[project.scripts]
+truckside = "truckside.cli:main"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
@@ -32,11 +44,15 @@ select = [
 
 [tool.mypy]
 strict = true
+plugins = ["pydantic.mypy"]
 python_version = "3.15"
-files = ["src"]
+files = ["src", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
 filterwarnings = ["error"]
+
+[tool.alembic]
+script_location = "%(here)s/src/truckside/migrations"
