@@ -25,8 +25,8 @@ VOICE_NOTES = {
         "Closing out twenty four seventeen. The outdoor unit's dual run capacitor was bulged and "
         "testing at thirty microfarads on the herm side, rated forty five. I replaced it with a "
         "new forty five plus five microfarad, four forty volt dual run capacitor. Compressor and "
-        "fan started right up, and supply air came down to fifty four degrees after fifteen "
-        "minutes. Nameplate photo is attached. The condenser coil is packed with cottonwood, so "
+        "fan started right up, and supply air was up to ninety eight degrees after fifteen "
+        "minutes. Nameplate photo is attached. The outdoor coil is packed with cottonwood, so "
         "I'd recommend a coil cleaning visit in the spring. Not urgent."
     ),
     "wo-20418-voice-note.m4a": (
