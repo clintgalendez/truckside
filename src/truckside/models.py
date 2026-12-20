@@ -81,6 +81,11 @@ class Closeout(Base):
     draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     warnings: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
+    # Office review. ``draft`` keeps the AI's version; ``final`` is what was approved.
+    final: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    approved_by: Mapped[str | None] = mapped_column(String(100))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     work_order: Mapped[WorkOrder] = relationship()
     photos: Mapped[list[Photo]] = relationship(
         order_by="Photo.position", cascade="all, delete-orphan"
