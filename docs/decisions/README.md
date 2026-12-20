@@ -7,3 +7,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 1. [Record architecture decisions](0001-record-architecture-decisions.md)
 2. [Project scope and assumptions](0002-project-scope-and-assumptions.md)
 3. [Technology stack](0003-technology-stack.md)
+4. [Signed webhooks and out-of-order delivery](0004-signed-webhooks-and-out-of-order-delivery.md)
