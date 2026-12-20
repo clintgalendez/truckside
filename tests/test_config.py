@@ -1,0 +1,37 @@
+from pathlib import Path
+
+import pytest
+
+from truckside.cli import main
+from truckside.config import ConfigError, Settings, load_settings
+
+
+@pytest.fixture(autouse=True)
+def _no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.chdir(tmp_path)  # so a developer's .env is not picked up
+
+
+def test_missing_database_url_names_the_variable() -> None:
+    with pytest.raises(ConfigError, match=r"DATABASE_URL: Field required"):
+        load_settings()
+
+
+def test_cli_exits_with_the_configuration_problem() -> None:
+    with pytest.raises(SystemExit, match=r"Invalid configuration: DATABASE_URL"):
+        main(["serve"])
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["postgres://u:p@db/app", "postgresql://u:p@db/app", "postgresql+psycopg://u:p@db/app"],
+)
+def test_postgres_urls_use_psycopg(url: str) -> None:
+    settings = Settings(_env_file=None, database_url=url)
+    assert settings.database_url == "postgresql+psycopg://u:p@db/app"
+
+
+def test_rejects_other_databases(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "mysql://u:p@db/app")
+    with pytest.raises(ConfigError, match=r"DATABASE_URL: Value error, must be a PostgreSQL URL"):
+        load_settings()

@@ -1,0 +1,50 @@
+"""Command-line entry point: `truckside serve | migrate`."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import uvicorn
+from alembic import command
+from alembic.config import Config as AlembicConfig
+
+from truckside.config import ConfigError, Settings, load_settings
+from truckside.logs import configure_logging
+
+
+def migrate(settings: Settings) -> None:
+    """Apply all database migrations."""
+    config = AlembicConfig()
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
+    config.attributes["database_url"] = settings.database_url
+    command.upgrade(config, "head")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="truckside")
+    commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help="run the web application")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8000)
+    commands.add_parser("migrate", help="apply database migrations")
+    args = parser.parse_args(argv)
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        sys.exit(str(exc))
+    configure_logging(settings)
+
+    match args.command:
+        case "serve":
+            uvicorn.run(
+                "truckside.app:create_app",
+                factory=True,
+                host=args.host,
+                port=args.port,
+                log_config=None,
+                access_log=False,
+                proxy_headers=True,
+            )
+        case "migrate":
+            migrate(settings)

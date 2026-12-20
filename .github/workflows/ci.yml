@@ -28,3 +28,29 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy
       - run: uv build
+
+  # Unit and integration tests against a real PostgreSQL.
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: truckside
+          POSTGRES_PASSWORD: truckside
+          POSTGRES_DB: truckside_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U truckside" --health-interval 2s --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://truckside:truckside@localhost:5432/truckside_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv publishes no major-version tag
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest
