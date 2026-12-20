@@ -12,8 +12,9 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
+from starlette.middleware.sessions import SessionMiddleware
 
-from truckside import capture, health, work_orders
+from truckside import auth, capture, health, office, work_orders
 from truckside.config import Settings, load_settings
 from truckside.db import make_engine, make_session_factory
 from truckside.logs import configure_logging
@@ -28,8 +29,9 @@ SECURITY_HEADERS = {
         "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
         "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ),
-    # Capture links carry a token in the path; never leak it to other sites.
-    "Referrer-Policy": "no-referrer",
+    # Capture links carry a token in the path; never send it to other sites. Not "no-referrer":
+    # under that policy browsers send "Origin: null" on form posts, defeating the origin check.
+    "Referrer-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
     "Permissions-Policy": "microphone=(self), camera=(self), geolocation=()",
 }
@@ -50,13 +52,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.sessions = make_session_factory(engine)
     app.state.templates = make_templates(settings)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret.get_secret_value(),
+        session_cookie="truckside_session",
+        max_age=8 * 60 * 60,  # one working day
+        same_site="lax",
+        https_only=settings.secure_cookies,
+    )
     app.middleware("http")(_security_headers)
     app.middleware("http")(_log_requests)
     app.exception_handler(HTTPException)(_http_error)
+    app.exception_handler(auth.SignInRequired)(auth.sign_in_redirect)
     app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
     app.include_router(health.router)
     app.include_router(work_orders.router)
     app.include_router(capture.router)
+    app.include_router(auth.router)
+    app.include_router(office.router)
     return app
 
 

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block nav %}
+{% if user %}
+<nav class="site-nav" aria-label="Office">
+  {% set path = request.url.path %}
+  <a href="/office/closeouts"{% if path.startswith("/office/closeouts") %} aria-current="page"{% endif %}>Closeouts</a>
+  <a href="/office/work-orders"{% if path.startswith("/office/work-orders") %} aria-current="page"{% endif %}>Work orders</a>
+  <form method="post" action="/office/sign-out" class="inline-form">
+    <button type="submit" class="button button--link">Sign out <span class="visually-hidden">{{ user }}</span></button>
+  </form>
+</nav>
+{% endif %}
+{% endblock %}
+{% block content %}
+{% if flash %}
+<div class="panel panel--success flash" role="status">{{ flash }}</div>
+{% endif %}
+{% block page %}{% endblock %}
+{% endblock %}
