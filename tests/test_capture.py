@@ -89,6 +89,7 @@ def test_photos_are_optional(client: TestClient, session: Session, path: str) ->
         lambda token: token[:-1] + ("A" if token[-1] != "A" else "B"),
         lambda token: "",
         lambda token: capture_token("another-secret-entirely-of-32-chars!", 1),
+        lambda token: token[:-1] + "é",  # non-ASCII must not crash the comparison
     ],
 )
 def test_wrong_tokens_get_a_404_page(

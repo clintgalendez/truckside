@@ -59,7 +59,8 @@ def _authorised_work_order(
     expected = capture_token(settings.capture_link_secret.get_secret_value(), work_order_id)
     work_order = session.get(WorkOrder, work_order_id)
     # The same 404 for a wrong token and a missing work order, so links cannot be probed.
-    if not hmac.compare_digest(token, expected) or work_order is None:
+    # Compare bytes: compare_digest raises TypeError for non-ASCII str, which would be a 500.
+    if not hmac.compare_digest(token.encode(), expected.encode()) or work_order is None:
         raise HTTPException(status_code=404)
     return work_order
 
