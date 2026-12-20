@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     media_dir: Path = Path("media")
     # Times are stored in UTC and shown in the business's time zone.
     timezone: str = "UTC"
+
+    # "demo" returns scripted results for the bundled samples, so no API key is needed.
+    ai_provider: Literal["demo", "openai"] = "demo"
+    openai_api_key: SecretStr | None = None
+    openai_transcription_model: str = "gpt-transcribe"
+    openai_vision_model: str = "gpt-6.1-terra"
+    openai_timeout_seconds: float = Field(default=60, gt=0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"
 
@@ -44,6 +51,12 @@ class Settings(BaseSettings):
             raise ValueError("must be an IANA time zone such as America/Chicago") from None
         return value
 
+    @model_validator(mode="after")
+    def _key_for_openai(self) -> Settings:
+        if self.ai_provider == "openai" and self.openai_api_key is None:
+            raise ValueError("OPENAI_API_KEY is required when AI_PROVIDER is openai")
+        return self
+
 
 def load_settings() -> Settings:
     """Load settings, turning validation errors into one readable message."""
@@ -52,6 +65,8 @@ def load_settings() -> Settings:
     except ValidationError as exc:
         problems = "; ".join(
             f"{'.'.join(str(part) for part in error['loc']).upper()}: {error['msg']}"
+            if error["loc"]
+            else error["msg"]
             for error in exc.errors()
         )
         raise ConfigError(f"Invalid configuration: {problems}") from None
