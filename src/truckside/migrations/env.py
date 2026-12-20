@@ -3,6 +3,7 @@
 from alembic import context
 from sqlalchemy import create_engine
 
+from truckside import models  # noqa: F401  # registers tables on Base.metadata
 from truckside.config import load_settings
 from truckside.db import Base
 
