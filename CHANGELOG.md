@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `POST /webhooks/fsm` receives assigned and updated work orders from the field service system,
+  with HMAC signatures, replay protection and out-of-order handling.
 - Service foundation: settings from environment variables, JSON logs with a request id, health
   and readiness probes, PostgreSQL with Alembic migrations, and the `truckside` CLI.
 - Contribution guide, issue and pull request templates, and architecture decision records.

@@ -10,7 +10,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from truckside import health
+from truckside import health, work_orders
 from truckside.config import Settings, load_settings
 from truckside.db import make_engine, make_session_factory
 from truckside.logs import configure_logging
@@ -35,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.sessions = make_session_factory(engine)
     app.middleware("http")(_log_requests)
     app.include_router(health.router)
+    app.include_router(work_orders.router)
     return app
 
 
