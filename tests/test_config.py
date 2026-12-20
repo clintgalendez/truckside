@@ -8,12 +8,22 @@ from truckside.config import ConfigError, Settings, load_settings
 
 @pytest.fixture(autouse=True)
 def _no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.delenv("DATABASE_URL", raising=False)
+    for name in ("DATABASE_URL", "FSM_WEBHOOK_SECRET"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)  # so a developer's .env is not picked up
 
 
-def test_missing_database_url_names_the_variable() -> None:
-    with pytest.raises(ConfigError, match=r"DATABASE_URL: Field required"):
+def test_missing_settings_are_all_named() -> None:
+    with pytest.raises(ConfigError) as error:
+        load_settings()
+    assert "DATABASE_URL: Field required" in str(error.value)
+    assert "FSM_WEBHOOK_SECRET: Field required" in str(error.value)
+
+
+def test_short_secrets_are_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db/app")
+    monkeypatch.setenv("FSM_WEBHOOK_SECRET", "too-short")
+    with pytest.raises(ConfigError, match=r"FSM_WEBHOOK_SECRET: .*at least 32"):
         load_settings()
 
 
@@ -27,7 +37,7 @@ def test_cli_exits_with_the_configuration_problem() -> None:
     ["postgres://u:p@db/app", "postgresql://u:p@db/app", "postgresql+psycopg://u:p@db/app"],
 )
 def test_postgres_urls_use_psycopg(url: str) -> None:
-    settings = Settings(_env_file=None, database_url=url)
+    settings = Settings(_env_file=None, database_url=url, fsm_webhook_secret="s" * 32)
     assert settings.database_url == "postgresql+psycopg://u:p@db/app"
 
 
