@@ -16,7 +16,8 @@ model and are shown to the office.
 `/capture/<id>/<token>` where the token is `base64url(HMAC-SHA256(CAPTURE_LINK_SECRET,
 "capture:<id>"))`. It needs no storage, can be shown again at any time, and cannot be derived for
 another work order. A wrong token and a missing work order return the same 404 page, so ids
-cannot be probed. Responses send `Referrer-Policy: no-referrer` and `Cache-Control: no-store`,
+cannot be probed. Responses send `Referrer-Policy: no-referrer` (amended to `same-origin` by
+ADR 9) and `Cache-Control: no-store`,
 and the request log records the route template, so the token does not leak through referrers,
 caches or logs. The link only allows one submission per work order and then shows its status.
 
