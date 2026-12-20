@@ -8,6 +8,7 @@ import uvicorn
 from alembic import command
 from alembic.config import Config as AlembicConfig
 
+from truckside import worker
 from truckside.config import ConfigError, Settings, load_settings
 from truckside.logs import configure_logging
 
@@ -27,6 +28,7 @@ def main(argv: list[str] | None = None) -> None:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     commands.add_parser("migrate", help="apply database migrations")
+    commands.add_parser("worker", help="process queued closeouts in the background")
     args = parser.parse_args(argv)
 
     try:
@@ -48,3 +50,5 @@ def main(argv: list[str] | None = None) -> None:
             )
         case "migrate":
             migrate(settings)
+        case "worker":
+            worker.main(settings)
