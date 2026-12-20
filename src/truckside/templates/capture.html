@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{% if errors %}Error: {% endif %}Close out {{ work_order.external_id }}{% endblock %}
+{% block content %}
+<h1>Close out {{ work_order.external_id }}</h1>
+
+<dl class="details">
+  <div><dt>Customer</dt><dd>{{ work_order.customer_name }}</dd></div>
+  <div><dt>Address</dt><dd>{{ work_order.site_address }}</dd></div>
+  <div>
+    <dt>Scheduled</dt>
+    <dd><time datetime="{{ work_order.scheduled_start.isoformat() }}">{{ work_order.scheduled_start | local_time }}</time></dd>
+  </div>
+  <div><dt>Reported problem</dt><dd>{{ work_order.summary }}</dd></div>
+</dl>
+
+{% if closeout %}
+<section class="panel panel--success" aria-labelledby="submitted-title">
+  <h2 id="submitted-title">Closeout sent</h2>
+  <p>
+    Sent <time datetime="{{ closeout.submitted_at.isoformat() }}">{{ closeout.submitted_at | local_time }}</time>
+    with a voice note and {{ closeout.photos | length }} photo{{ "" if closeout.photos | length == 1 else "s" }}.
+    Status: <strong>{{ closeout.status | status_label }}</strong>.
+  </p>
+  <p>The office checks every closeout before it goes into the job record. To change something, call the office.</p>
+</section>
+{% else %}
+{% include "_errors.html" %}
+
+<form method="post" enctype="multipart/form-data" class="stack" novalidate>
+  {% set error = errors.get("voice_note") %}
+  <div class="field{{ ' field--error' if error }}">
+    <label for="voice_note">Voice note</label>
+    <p class="hint" id="voice_note-hint">
+      Say what you found, what you did, the parts you used and anything the customer needs next.
+      Record in the browser, or choose a recording up to 25&nbsp;MB.
+    </p>
+    {% if error %}<p class="error-message" id="voice_note-error"><span class="visually-hidden">Error:</span> {{ error }}</p>{% endif %}
+    <div class="recorder" id="recorder" hidden>
+      <button type="button" class="button button--secondary" aria-pressed="false">Start recording</button>
+      <p class="recorder__status" role="status"></p>
+      <audio controls hidden></audio>
+    </div>
+    <input type="file" id="voice_note" name="voice_note" accept="audio/*" required
+           aria-describedby="voice_note-hint{{ ' voice_note-error' if error }}"{{ ' aria-invalid="true"' | safe if error }}>
+  </div>
+
+  {% set error = errors.get("photos") %}
+  <div class="field{{ ' field--error' if error }}">
+    <label for="photos">Photos <span class="optional">(optional)</span></label>
+    <p class="hint" id="photos-hint">
+      The equipment nameplate, the fault and the finished work. Up to {{ max_photos }} photos, 10&nbsp;MB each.
+    </p>
+    {% if error %}<p class="error-message" id="photos-error"><span class="visually-hidden">Error:</span> {{ error }}</p>{% endif %}
+    <input type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple
+           aria-describedby="photos-hint{{ ' photos-error' if error }}"{{ ' aria-invalid="true"' | safe if error }}>
+  </div>
+
+  <button type="submit" class="button">Send closeout</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if not closeout %}<script src="/static/capture.js" defer></script>{% endif %}
+{% endblock %}

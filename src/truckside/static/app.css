@@ -1,0 +1,102 @@
+/* Truckside: one small stylesheet, mobile first. */
+:root {
+  --ink: #1b1f23;
+  --muted: #4f5a65;
+  --line: #c9d1d9;
+  --surface: #f6f8fa;
+  --brand: #0b5cad;
+  --brand-dark: #08457f;
+  --focus: #ffbf47;
+  --error: #b3261e;
+  --success: #116329;
+  --warning: #7a4d00;
+  --radius: 6px;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff; }
+img, audio { max-width: 100%; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 1.5rem 0 1rem; }
+h2 { font-size: 1.25rem; margin: 1.5rem 0 0.75rem; }
+a { color: var(--brand); }
+a:hover { color: var(--brand-dark); }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--ink);
+}
+main:focus { outline: none; }
+
+.container { width: 100%; max-width: 64rem; margin: 0 auto; padding: 0 1rem 3rem; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+.skip-link { position: absolute; left: -9999px; }
+.skip-link:focus { position: static; display: block; padding: 0.75rem 1rem; background: var(--focus); color: var(--ink); }
+
+.site-header { background: var(--ink); color: #fff; }
+.site-header__inner {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center;
+  padding-top: 0.75rem; padding-bottom: 0.75rem;
+}
+.brand { font-weight: 700; font-size: 1.125rem; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: center; margin-left: auto; }
+.site-nav a, .site-nav button { color: #fff; }
+.site-nav a[aria-current="page"] { font-weight: 700; text-underline-offset: 0.3em; text-decoration-thickness: 3px; }
+
+.details { display: grid; gap: 0.75rem; margin: 0 0 1.5rem; padding: 1rem; background: var(--surface); border-radius: var(--radius); }
+.details div { display: grid; gap: 0.125rem; align-content: start; }
+.details dt { font-weight: 600; color: var(--muted); font-size: 0.875rem; }
+.details dd { margin: 0; }
+@media (min-width: 40rem) {
+  .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.stack > * + * { margin-top: 1.5rem; }
+.field { display: grid; gap: 0.375rem; }
+.field label, .field legend { font-weight: 600; }
+.hint { margin: 0; color: var(--muted); font-size: 0.9375rem; }
+.optional { font-weight: 400; color: var(--muted); }
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
+  width: 100%; padding: 0.5rem 0.625rem; border: 2px solid var(--ink); border-radius: var(--radius);
+  font: inherit; background: #fff; color: var(--ink);
+}
+textarea { min-height: 6rem; resize: vertical; }
+input[type="file"] { font: inherit; max-width: 100%; }
+.field--error { border-left: 4px solid var(--error); padding-left: 0.75rem; }
+.field--error input, .field--error textarea, .field--error select { border-color: var(--error); }
+.error-message { margin: 0; color: var(--error); font-weight: 600; }
+
+.error-summary { border: 4px solid var(--error); padding: 1rem; margin-bottom: 1.5rem; border-radius: var(--radius); }
+.error-summary h2 { margin-top: 0; }
+.error-summary ul { margin: 0; padding-left: 1.25rem; }
+.error-summary a { color: var(--error); font-weight: 600; }
+
+.button {
+  display: inline-block; padding: 0.625rem 1.125rem; border: 2px solid transparent; border-radius: var(--radius);
+  background: var(--brand); color: #fff; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
+  min-height: 44px;
+}
+.button:hover { background: var(--brand-dark); color: #fff; }
+.button--secondary { background: #fff; color: var(--brand); border-color: var(--brand); }
+.button--secondary:hover { background: var(--surface); color: var(--brand-dark); }
+.button--link { background: none; border: 0; padding: 0; min-height: 0; color: inherit; text-decoration: underline; font-weight: 400; }
+.button--link:hover { background: none; }
+.button[aria-pressed="true"] { background: var(--error); border-color: var(--error); color: #fff; }
+
+.recorder { display: grid; gap: 0.5rem; justify-items: start; }
+.recorder__status { margin: 0; min-height: 1.5em; }
+
+.panel { border-radius: var(--radius); padding: 1rem; background: var(--surface); border-left: 6px solid var(--brand); }
+.panel h2 { margin-top: 0; }
+.panel--success { border-left-color: var(--success); }
+.panel--error { border-left-color: var(--error); }
+.panel--warning { border-left-color: var(--warning); }

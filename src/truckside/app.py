@@ -8,16 +8,31 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 
-from truckside import health, work_orders
+from truckside import capture, health, work_orders
 from truckside.config import Settings, load_settings
 from truckside.db import make_engine, make_session_factory
 from truckside.logs import configure_logging
+from truckside.web import PACKAGE_DIR, make_templates, render
 
 log = structlog.get_logger(__name__)
 
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; "
+        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    ),
+    # Capture links carry a token in the path; never leak it to other sites.
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "Permissions-Policy": "microphone=(self), camera=(self), geolocation=()",
+}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -30,13 +45,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
+    settings.media_dir.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="Truckside", lifespan=lifespan)
     app.state.settings = settings
     app.state.sessions = make_session_factory(engine)
+    app.state.templates = make_templates(settings)
+    app.middleware("http")(_security_headers)
     app.middleware("http")(_log_requests)
+    app.exception_handler(HTTPException)(_http_error)
+    app.mount("/static", StaticFiles(directory=PACKAGE_DIR / "static"), name="static")
     app.include_router(health.router)
     app.include_router(work_orders.router)
+    app.include_router(capture.router)
     return app
+
+
+async def _http_error(request: Request, exc: HTTPException) -> Response:
+    """Browsers get an HTML error page; API clients keep FastAPI's JSON errors."""
+    if exc.status_code == 404 and "text/html" in request.headers.get("accept", ""):
+        return render(request, "not_found.html", {}, status_code=404)
+    return await http_exception_handler(request, exc)
+
+
+async def _security_headers(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if not request.url.path.startswith("/static/"):
+        # Pages show customer details; keep them out of shared and browser caches.
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 async def _log_requests(
