@@ -21,7 +21,7 @@ repository, which is what this project needs to show.
 | Validation | Pydantic 2, pydantic-settings | One model library for config, webhooks, forms and AI Structured Outputs |
 | Database | PostgreSQL 18, SQLAlchemy 2, Alembic | Transactions and `SKIP LOCKED` for the work queue; versioned migrations |
 | AI | OpenAI Python SDK: transcription endpoint and the Responses API | Speech-to-text, image input and Structured Outputs from one vendor |
-| HTTP client | httpx | The FSM client and the OpenAI SDK share it, so `respx` mocks both in tests |
+| HTTP client | httpx2 | The FSM client and the OpenAI SDK share it, so `httpx2.MockTransport` mocks both in tests (amended by ADR 6: originally httpx and respx) |
 | Images | Pillow | Verifies uploads are real images and downscales them before upload |
 | Logging | structlog, JSON lines | Structured logs that a log platform can query |
 | Quality | Ruff (lint and format), mypy, pytest, Playwright | One fast linter and formatter, strict types, real-browser tests |

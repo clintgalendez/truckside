@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Speech-to-text and photo recognition through the OpenAI API (transcription endpoint and the
+  Responses API with Structured Outputs), and a demo provider with synthetic sample media so the
+  system runs without an API key.
 - Technician capture page: a voice note (recorded in the browser or uploaded) and up to six
   photos per work order, validated by content, with photos normalised and stripped of metadata.
 - `POST /webhooks/fsm` receives assigned and updated work orders from the field service system,
