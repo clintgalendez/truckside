@@ -8,3 +8,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 2. [Project scope and assumptions](0002-project-scope-and-assumptions.md)
 3. [Technology stack](0003-technology-stack.md)
 4. [Signed webhooks and out-of-order delivery](0004-signed-webhooks-and-out-of-order-delivery.md)
+5. [Capture links and upload handling](0005-capture-links-and-upload-handling.md)

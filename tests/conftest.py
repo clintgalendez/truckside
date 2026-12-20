@@ -1,5 +1,6 @@
 import os
 from collections.abc import Iterator
+from datetime import UTC, datetime
 
 import pytest
 from fastapi import FastAPI
@@ -7,13 +8,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session
 
-from truckside import models  # noqa: F401  # registers tables for TRUNCATE
 from truckside.app import create_app
 from truckside.cli import migrate
 from truckside.config import Settings
 from truckside.db import Base
+from truckside.models import WorkOrder
 
 FSM_WEBHOOK_SECRET = "test-fsm-webhook-secret-0123456789abcdef"
+CAPTURE_LINK_SECRET = "test-capture-link-secret-0123456789abcdef"
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://truckside:truckside@localhost:5433/truckside_test"
@@ -21,12 +23,15 @@ TEST_DATABASE_URL = os.environ.get(
 
 
 @pytest.fixture(scope="session")
-def settings() -> Settings:
+def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
     return Settings(
         _env_file=None,
         database_url=TEST_DATABASE_URL,
         log_format="console",
         fsm_webhook_secret=FSM_WEBHOOK_SECRET,
+        capture_link_secret=CAPTURE_LINK_SECRET,
+        media_dir=tmp_path_factory.mktemp("media"),
+        timezone="America/Chicago",
     )
 
 
@@ -64,3 +69,21 @@ def app(settings: Settings, database: None) -> FastAPI:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def work_order(session: Session) -> WorkOrder:
+    work_order = WorkOrder(
+        external_id="WO-10001",
+        status="scheduled",
+        customer_name="Rowan Ashby",
+        site_address="14 Larch Lane, Millbrook",
+        trade="hvac",
+        summary="Upstairs unit runs but does not cool.",
+        technician_name="Dana Okafor",
+        scheduled_start=datetime(2026, 12, 2, 15, 0, tzinfo=UTC),
+        fsm_updated_at=datetime(2026, 12, 1, 8, 0, tzinfo=UTC),
+    )
+    session.add(work_order)
+    session.commit()
+    return work_order

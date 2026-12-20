@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Technician capture page: a voice note (recorded in the browser or uploaded) and up to six
+  photos per work order, validated by content, with photos normalised and stripped of metadata.
 - `POST /webhooks/fsm` receives assigned and updated work orders from the field service system,
   with HMAC signatures, replay protection and out-of-order handling.
 - Service foundation: settings from environment variables, JSON logs with a request id, health
