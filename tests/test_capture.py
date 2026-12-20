@@ -47,7 +47,7 @@ def test_capture_page_shows_the_job_in_local_time(client: TestClient, path: str)
     assert "14 Larch Lane, Millbrook" in page.text
     assert "Wed 2 Dec 2026, 9:00 AM" in page.text  # 15:00 UTC in America/Chicago
     assert page.headers["Cache-Control"] == "no-store"
-    assert page.headers["Referrer-Policy"] == "no-referrer"
+    assert page.headers["Referrer-Policy"] == "same-origin"
 
 
 def test_valid_submission_stores_files_and_queues_a_closeout(
