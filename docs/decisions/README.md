@@ -1,0 +1,9 @@
+# Architecture decision records
+
+Significant decisions are recorded here so that the reasoning survives after the conversation that
+produced it. Each record states the context, the decision and its consequences, including the
+downsides accepted. All records below are accepted unless marked otherwise.
+
+1. [Record architecture decisions](0001-record-architecture-decisions.md)
+2. [Project scope and assumptions](0002-project-scope-and-assumptions.md)
+3. [Technology stack](0003-technology-stack.md)
