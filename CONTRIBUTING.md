@@ -4,11 +4,21 @@ Thanks for helping. This guide covers how changes are made, from issue to merge.
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/). It installs the right Python version.
+You need [uv](https://docs.astral.sh/uv/) and a PostgreSQL server for the tests. uv installs the
+right Python version.
 
 ```sh
 uv sync                  # create .venv with the app and dev tools
+cp .env.example .env     # then adjust if needed
+
+# A throwaway PostgreSQL for the test suite, on the port the tests expect by default
+docker run -d --name truckside-testdb -p 127.0.0.1:5433:5432 \
+  -e POSTGRES_USER=truckside -e POSTGRES_PASSWORD=truckside -e POSTGRES_DB=truckside_test \
+  postgres:18-alpine
 ```
+
+Set `TEST_DATABASE_URL` to use another database. The tests drop and recreate its `public` schema,
+so never point it at data you want to keep.
 
 ## Checks
 
@@ -18,6 +28,7 @@ Run these before pushing; CI runs the same ones on every pull request.
 uv run ruff check        # lint
 uv run ruff format       # format
 uv run mypy              # strict type checks
+uv run pytest            # unit and integration tests
 ```
 
 ## Workflow
