@@ -19,8 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv publishes no major-version tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - run: uv sync --locked
@@ -48,9 +50,38 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql+psycopg://truckside:truckside@localhost:5432/truckside_test
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2 # setup-uv publishes no major-version tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
       - run: uv sync --locked
       - run: uv run pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Seeded closeouts reach review
+        run: |
+          for i in $(seq 1 30); do
+            ready=$(docker compose exec -T db psql -U truckside -tAc \
+              "select count(*) from closeouts where status = 'needs_review'")
+            [ "$ready" = "2" ] && break
+            sleep 2
+          done
+          test "$ready" = "2"
+          curl --fail --silent http://localhost:8000/readyz
+          curl --fail --silent -o /dev/null http://localhost:8000/office/sign-in
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes

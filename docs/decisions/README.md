@@ -15,3 +15,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 9. [Office sign-in and session](0009-office-sign-in-and-session.md)
 10. [Field service sync contract](0010-field-service-sync-contract.md)
 11. [Outbound events for workflow tools](0011-outbound-events-for-workflow-tools.md)
+12. [Local stack and demo data](0012-local-stack-and-demo-data.md)

@@ -1,4 +1,4 @@
-"""Command-line entry point: `truckside serve | migrate`."""
+"""Command-line entry point: `truckside serve | migrate | seed | worker | fsm-sandbox`."""
 
 import argparse
 import sys
@@ -10,7 +10,9 @@ from alembic.config import Config as AlembicConfig
 
 from truckside import fsm_sandbox, worker
 from truckside.config import ConfigError, Settings, load_settings
+from truckside.db import make_engine, make_session_factory
 from truckside.logs import configure_logging
+from truckside.seed import seed
 
 
 def migrate(settings: Settings) -> None:
@@ -28,6 +30,7 @@ def main(argv: list[str] | None = None) -> None:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     commands.add_parser("migrate", help="apply database migrations")
+    commands.add_parser("seed", help="load synthetic demo data (safe to repeat)")
     commands.add_parser("worker", help="process and sync closeouts in the background")
     sandbox = commands.add_parser("fsm-sandbox", help="run the stand-in field service system")
     sandbox.add_argument("--host", default="127.0.0.1")
@@ -58,5 +61,12 @@ def main(argv: list[str] | None = None) -> None:
             )
         case "migrate":
             migrate(settings)
+        case "seed":
+            engine = make_engine(settings.database_url)
+            try:
+                with make_session_factory(engine)() as session:
+                    seed(session, settings)
+            finally:
+                engine.dispose()
         case "worker":
             worker.main(settings)

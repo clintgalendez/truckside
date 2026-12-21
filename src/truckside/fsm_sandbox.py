@@ -67,6 +67,8 @@ def create_sandbox(token: str, work_order_ids: list[str] | None = None) -> FastA
 
     @app.middleware("http")
     async def require_token(request: Request, call_next):  # type: ignore[no-untyped-def]
+        if request.url.path == "/healthz":
+            return await call_next(request)
         given = request.headers.get("authorization", "")
         if not hmac.compare_digest(given.encode(), f"Bearer {token}".encode()):
             return JSONResponse({"detail": "Unauthorized"}, status_code=401)
@@ -99,6 +101,10 @@ def create_sandbox(token: str, work_order_ids: list[str] | None = None) -> FastA
             replies[key] = (fingerprint, 201, reply)
             response.status_code = 201
             return reply
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok"}
 
     @app.get("/work-orders/{work_order_id}")
     def get_work_order(work_order_id: str) -> dict[str, Any]:

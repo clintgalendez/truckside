@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- One-command local stack: `make up` builds a non-root image and starts PostgreSQL, the app,
+  the worker and the FSM sandbox with synthetic demo data (`truckside seed`, safe to repeat);
+  `make automation` adds n8n with the example workflow. CI builds and starts the same stack.
 - Signed `closeout.synced` events for workflow tools after each sync, with a stable event id,
   and an example n8n workflow that verifies the signature, branches on follow-ups and answers
   only after its action succeeds.
@@ -31,3 +34,7 @@ All notable changes to this project are documented here. The format follows
 - Service foundation: settings from environment variables, JSON logs with a request id, health
   and readiness probes, PostgreSQL with Alembic migrations, and the `truckside` CLI.
 - Contribution guide, issue and pull request templates, and architecture decision records.
+
+### Security
+
+- CI actions are pinned to commit SHAs, and checkouts no longer keep the GitHub token.

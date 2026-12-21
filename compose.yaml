@@ -1,0 +1,116 @@
+# Local stack: `make up`, then open http://localhost:8000 (see README).
+# Every secret below is a local-only default; set real values in .env or the environment.
+name: truckside
+
+x-app: &app
+  build: .
+  image: truckside:local
+  environment: &app-env
+    DATABASE_URL: postgresql://truckside:truckside@db:5432/truckside
+    LOG_FORMAT: ${LOG_FORMAT:-console}
+    TIMEZONE: ${TIMEZONE:-America/Chicago}
+    FSM_WEBHOOK_SECRET: ${FSM_WEBHOOK_SECRET:-local-only-fsm-webhook-secret-change-me}
+    CAPTURE_LINK_SECRET: ${CAPTURE_LINK_SECRET:-local-only-capture-link-secret-change-me}
+    OFFICE_USERNAME: ${OFFICE_USERNAME:-office}
+    OFFICE_PASSWORD: ${OFFICE_PASSWORD:-local-demo-password}
+    SESSION_SECRET: ${SESSION_SECRET:-local-only-session-secret-change-me-0000}
+    SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    FSM_BASE_URL: http://fsm:8090
+    FSM_API_TOKEN: ${FSM_API_TOKEN:-local-only-fsm-api-token}
+    AI_PROVIDER: ${AI_PROVIDER:-demo}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    AUTOMATION_WEBHOOK_URL: ${AUTOMATION_WEBHOOK_URL:-}
+    AUTOMATION_WEBHOOK_SECRET: ${AUTOMATION_WEBHOOK_SECRET:-local-only-automation-secret-change-me}
+  volumes:
+    - media:/data/media
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: truckside
+      POSTGRES_PASSWORD: truckside
+      POSTGRES_DB: truckside
+    ports:
+      - "127.0.0.1:5433:5432"  # for running the app or tests from your machine
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U truckside -d truckside"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "truckside migrate && truckside seed"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["truckside", "worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      fsm:
+        condition: service_healthy
+
+  fsm:
+    image: truckside:local
+    command: ["truckside", "fsm-sandbox", "--host", "0.0.0.0", "--port", "8090"]
+    environment:
+      FSM_API_TOKEN: ${FSM_API_TOKEN:-local-only-fsm-api-token}
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # `make automation`: n8n with the example workflow, receiving closeout.synced events.
+  n8n:
+    profiles: [automation]
+    image: docker.n8n.io/n8nio/n8n:3.6.8
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        n8n import:workflow --input=/workflows/closeout-synced.json &&
+        n8n publish:workflow --id=trucksideCloseoutSynced &&
+        exec n8n start
+    environment:
+      TRUCKSIDE_WEBHOOK_SECRET: ${AUTOMATION_WEBHOOK_SECRET:-local-only-automation-secret-change-me}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      GENERIC_TIMEZONE: ${TIMEZONE:-America/Chicago}
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - ./integrations/n8n:/workflows:ro
+      - n8n:/home/node/.n8n
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+  media:
+  n8n:

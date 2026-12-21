@@ -100,3 +100,9 @@ def test_automation_webhook_url_needs_a_secret(monkeypatch: pytest.MonkeyPatch) 
         load_settings()
     monkeypatch.setenv("AUTOMATION_WEBHOOK_SECRET", "w" * 32)
     assert load_settings().automation_webhook_url is not None
+
+
+def test_empty_optional_settings_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_required(monkeypatch)
+    monkeypatch.setenv("AUTOMATION_WEBHOOK_URL", "")
+    assert load_settings().automation_webhook_url is None
