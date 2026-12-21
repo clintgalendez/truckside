@@ -58,6 +58,7 @@ class AIProvider(Protocol):
     def analyse_photo(self, photo: Path, job: JobContext) -> PhotoFinding: ...
 
 
+PROMPT_SUMMARY_CHARS = 500
 TRANSCRIPTION_PROMPT = (
     "A field service technician's voice note closing out work order {work_order} "
     "({trade}): {summary} Expect equipment model and serial numbers, part names, "
@@ -90,8 +91,13 @@ class OpenAIProvider:
             result = self._client.audio.transcriptions.create(
                 model=self._transcription_model,
                 file=file,
-                language="en",
-                prompt=TRANSCRIPTION_PROMPT.format(**job.model_dump()),
+                languages=["en"],  # gpt-transcribe takes the list form, not `language`
+                prompt=TRANSCRIPTION_PROMPT.format(
+                    work_order=job.work_order,
+                    trade=job.trade,
+                    # The API rejects over-long prompts; the start of the summary is enough.
+                    summary=job.summary[:PROMPT_SUMMARY_CHARS],
+                ),
                 response_format="json",
             )
         text = result.text.strip()

@@ -1,5 +1,6 @@
 import base64
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -97,9 +98,23 @@ def test_transcribe_sends_the_file_model_and_job_context(audio: Path) -> None:
     assert request.url.path == "/v1/audio/transcriptions"
     body = request.read()
     assert b'name="model"\r\n\r\nstt-model' in body
-    assert b'name="language"\r\n\r\nen' in body
+    assert re.search(rb'name="languages\[\]"\r\n\r\nen\r\n', body)
+    assert b'name="language"' not in body
     assert b"work order WO-20417 (hvac): Heat pump blows warm air." in body
     assert wav() in body
+
+
+def test_long_job_summaries_are_cut_in_the_transcription_prompt(audio: Path) -> None:
+    seen: list[bytes] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.read())
+        return httpx2.Response(200, json={"text": "ok"})
+
+    long_job = JOB.model_copy(update={"summary": "x" * 5000})
+    provider(handler).transcribe(audio, long_job)
+    assert b"x" * 500 in seen[0]
+    assert b"x" * 501 not in seen[0]
 
 
 def test_empty_transcripts_are_permanent_errors(audio: Path) -> None:
