@@ -1,6 +1,7 @@
 """Turn a voice note and photos into a closeout draft, then check the draft against them."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,11 +18,23 @@ class ProcessedCloseout:
 
 
 def process(
-    provider: AIProvider, job: JobContext, audio: Path, photos: list[Path]
+    provider: AIProvider,
+    job: JobContext,
+    audio: Path,
+    photos: list[Path],
+    before_step: Callable[[], None] = lambda: None,
 ) -> ProcessedCloseout:
-    """Transcribe, analyse each photo, draft, then check. Provider errors propagate unchanged."""
+    """Transcribe, analyse each photo, draft, then check. Provider errors propagate unchanged.
+
+    ``before_step`` runs before each AI call; the worker uses it to renew its lease.
+    """
+    before_step()
     transcript = provider.transcribe(audio, job)
-    findings = [provider.analyse_photo(photo, job) for photo in photos]
+    findings = []
+    for photo in photos:
+        before_step()
+        findings.append(provider.analyse_photo(photo, job))
+    before_step()
     draft = provider.draft_closeout(DraftRequest(job=job, transcript=transcript, photos=findings))
     return ProcessedCloseout(
         transcript, findings, draft, check_against_evidence(draft, transcript, findings)

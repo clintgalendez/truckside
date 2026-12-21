@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `truckside worker`: processes submitted closeouts from a PostgreSQL-backed queue with
+  `SKIP LOCKED` claims, leases, exponential backoff and a failed state with the reason.
 - Closeout drafting with Structured Outputs (summary, work performed, parts, equipment,
   follow-up) and a deterministic check that flags model or serial numbers with no source in the
   voice note or photos.
