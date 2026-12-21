@@ -38,5 +38,7 @@ Use the `closeouts` table itself as the queue instead of adding a broker (Redis,
   seconds. `LISTEN/NOTIFY` could remove that if it ever matters.
 - At-least-once semantics: if a worker finishes the AI calls but dies before writing, the next
   worker repeats them. That costs money, not correctness, because results are only written once.
-- A run longer than the lease would be reclaimed while still in progress; the guarded write
-  keeps that safe, and the lease is set well above the worst expected run time.
+- The worker renews its lease before each AI call, so a long closeout (six photos, slow
+  responses) stays with one worker. Each call is bounded by the client timeout and retries, well
+  under 15 minutes. If a renewal finds the claim gone, the worker stops before making more paid
+  calls. A crashed worker's closeout still becomes claimable within one lease.

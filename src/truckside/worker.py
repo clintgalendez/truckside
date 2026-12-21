@@ -118,6 +118,23 @@ def finish(
     return status if updated else None
 
 
+class LeaseLost(Exception):
+    """Another worker has taken over this closeout."""
+
+
+def renew(session: Session, claimed: Claim, working: CloseoutStatus) -> None:
+    """Extend the lease, or raise ``LeaseLost`` so no more paid AI calls are made for it."""
+    renewed = session.execute(
+        update(Closeout)
+        .where(_holding(claimed, working))
+        .values(lease_expires_at=func.now() + LEASE)
+        .returning(Closeout.id)
+    ).one_or_none()
+    session.commit()
+    if renewed is None:
+        raise LeaseLost
+
+
 def process_one(session: Session, provider: AIProvider, media_dir: Path) -> bool:
     """Claim and process one queued closeout. Returns False when nothing was due."""
     working = CloseoutStatus.PROCESSING
@@ -142,8 +159,17 @@ def process_one(session: Session, provider: AIProvider, media_dir: Path) -> bool
 
     try:
         result = process(
-            provider, job, media_dir / closeout.audio_file, [media_dir / p.file for p in photos]
+            provider,
+            job,
+            media_dir / closeout.audio_file,
+            [media_dir / p.file for p in photos],
+            # Each AI call is bounded by the client timeout and retries, well under the lease;
+            # renewing before each one keeps long closeouts (many photos) owned by this worker.
+            before_step=lambda: renew(session, claimed, working),
         )
+    except LeaseLost:
+        log_.warning("processing_abandoned", reason="claim lost; another worker owns it")
+        return True
     except (TransientAIError, PermanentAIError) as exc:
         status = finish(session, claimed, working, exc, pending=CloseoutStatus.QUEUED)
         session.commit()

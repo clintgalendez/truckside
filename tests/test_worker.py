@@ -4,11 +4,11 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import Engine, create_engine, func, select, update
+from sqlalchemy import Engine, create_engine, func, select, text, update
 from sqlalchemy.orm import Session
 from structlog.testing import capture_logs
 
-from truckside.ai import JobContext, PermanentAIError, TransientAIError
+from truckside.ai import JobContext, PermanentAIError, PhotoFinding, TransientAIError
 from truckside.config import Settings
 from truckside.db import make_session_factory
 from truckside.demo import SAMPLE_MEDIA, DemoProvider
@@ -257,3 +257,67 @@ def test_run_survives_an_unreachable_database(
 
     assert not worker.is_alive()
     assert any(entry["event"] == "worker_database_unavailable" for entry in logs)
+
+
+class LeaseWatchingProvider(DemoProvider):
+    """Runs ``on_transcribe`` during the first AI call and records every call made."""
+
+    def __init__(self, session: Session, on_transcribe: str) -> None:
+        super().__init__()
+        self.session = session
+        self.on_transcribe = on_transcribe
+        self.calls: list[str] = []
+
+    def transcribe(self, audio: Path, job: JobContext) -> str:
+        self.calls.append("transcribe")
+        engine = self.session.get_bind()
+        assert isinstance(engine, Engine)
+        with engine.begin() as connection:
+            connection.execute(text(self.on_transcribe))
+        return super().transcribe(audio, job)
+
+    def analyse_photo(self, photo: Path, job: JobContext) -> PhotoFinding:
+        self.calls.append("analyse_photo")
+        return super().analyse_photo(photo, job)
+
+
+def test_the_lease_is_renewed_before_each_ai_call(
+    session: Session, settings: Settings, work_order: WorkOrder
+) -> None:
+    closeout = add_closeout(session, settings, work_order)
+    # The first call takes so long that the lease nearly runs out.
+    provider = LeaseWatchingProvider(
+        session, "UPDATE closeouts SET lease_expires_at = now() + interval '1 second'"
+    )
+    seen: list[timedelta] = []
+    original = provider.analyse_photo
+
+    def analyse_photo(photo: Path, job: JobContext) -> PhotoFinding:
+        left = session.scalar(select(Closeout.lease_expires_at - func.now()))
+        assert isinstance(left, timedelta)
+        seen.append(left)
+        session.rollback()
+        return original(photo, job)
+
+    provider.analyse_photo = analyse_photo  # type: ignore[method-assign]
+    process_one(session, provider, settings.media_dir)
+
+    assert seen
+    assert all(left > timedelta(minutes=14) for left in seen)
+    assert reload(session, closeout).status == CloseoutStatus.NEEDS_REVIEW
+
+
+def test_a_worker_that_lost_its_lease_stops_making_ai_calls(
+    session: Session, settings: Settings, work_order: WorkOrder
+) -> None:
+    closeout = add_closeout(session, settings, work_order)
+    # While the first call runs, another worker reclaims the closeout.
+    provider = LeaseWatchingProvider(session, "UPDATE closeouts SET claim_token = 'someone-else'")
+
+    assert process_one(session, provider, settings.media_dir) is True
+
+    assert provider.calls == ["transcribe"]
+    stored = reload(session, closeout)
+    assert stored.status == CloseoutStatus.PROCESSING
+    assert stored.claim_token == "someone-else"
+    assert stored.transcript is None
