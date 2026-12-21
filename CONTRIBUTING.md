@@ -31,9 +31,14 @@ uv run ruff check        # lint
 uv run ruff format       # format
 uv run mypy              # strict type checks
 uv run pytest            # unit and integration tests
+
+# Browser tests: Playwright journeys, axe-core checks on every page, keyboard-only use
+uv run playwright install chromium   # once
+uv run pytest -m e2e                 # add --headed to watch, --tracing on to record
 ```
 
-CI also builds the Docker image and checks that the Compose stack starts and processes the demo
+CI runs the browser tests in Chromium and uploads Playwright traces when they fail (open one
+with `uv run playwright show-trace <file>`). It also builds the Docker image and checks that the Compose stack starts and processes the demo
 data (the `docker` job).
 
 ## Workflow
