@@ -133,6 +133,7 @@ def test_sandbox_requires_an_idempotency_key_and_a_token(sandbox: TestClient) ->
     assert sandbox.post("/work-orders/WO-1/notes", json={"body": "a"}).status_code == 422
     del sandbox.headers["Authorization"]
     assert sandbox.get("/work-orders/WO-1").status_code == 401
+    assert sandbox.get("/healthz").status_code == 200
 
 
 def test_sandbox_reads_its_token_from_the_environment_or_dotenv(
