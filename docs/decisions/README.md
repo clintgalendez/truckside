@@ -13,3 +13,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 7. [Check AI drafts against the evidence](0007-check-drafts-against-evidence.md)
 8. [PostgreSQL work queue with leases](0008-postgresql-work-queue-with-leases.md)
 9. [Office sign-in and session](0009-office-sign-in-and-session.md)
+10. [Field service sync contract](0010-field-service-sync-contract.md)

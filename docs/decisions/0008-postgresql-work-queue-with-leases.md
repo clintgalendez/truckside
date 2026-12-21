@@ -17,7 +17,7 @@ Use the `closeouts` table itself as the queue instead of adding a broker (Redis,
   next_attempt_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING …`. Concurrent workers skip rows
   another transaction has locked, so they never take the same closeout. The claim is committed
   before any slow work, so no transaction stays open during AI calls.
-- **Lease and token**: a claim sets `lease_expires_at = now() + 15 minutes` and a random
+- **Lease and token**: a claim sets `lease_expires_at` to 15 minutes from now and a random
   `claim_token`. A closeout whose lease expired (worker killed mid-run) is claimable again.
 - **Guarded writes**: results and failures are written with `WHERE claim_token = :mine AND
   status = 'processing'`. A worker that lost its lease finds zero rows and discards its results.
@@ -25,8 +25,10 @@ Use the `closeouts` table itself as the queue instead of adding a broker (Redis,
   with exponential backoff (30 s doubling to a one-hour cap); after five attempts, or on a
   permanent error, it becomes `failed` with the reason in `last_error`, visible to the office,
   who can retry it.
-- **Time** comes from the database clock (`now()`) in every comparison, so worker clocks do not
-  matter.
+- **Time** comes from the database clock in every comparison, so worker clocks do not matter.
+  The claim uses `statement_timestamp()`, not `now()`: `now()` is fixed when the caller's
+  transaction began and would hide closeouts that became due since (found by a test whose
+  session had an older transaction open).
 - The worker polls every two seconds when idle, finishes the current closeout on SIGTERM, and
   waits out database connection errors instead of exiting.
 
