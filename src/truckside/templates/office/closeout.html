@@ -1,0 +1,159 @@
+{% extends "office/base.html" %}
+{% from "office/_field.html" import field %}
+{% block title %}{% if errors %}Error: {% endif %}Closeout {{ work_order.external_id }}{% endblock %}
+{% macro aria(describedby, invalid) -%}
+{% if describedby.strip() %} aria-describedby="{{ describedby.strip() }}"{% endif %}{% if invalid %} aria-invalid="true"{% endif %}
+{%- endmacro %}
+{% block page %}
+<p class="breadcrumb"><a href="/office/closeouts">Closeouts</a></p>
+<h1>Closeout {{ work_order.external_id }} <span class="badge badge--{{ closeout.status.value }}">{{ closeout.status | status_label }}</span></h1>
+
+<dl class="details">
+  <div><dt>Customer</dt><dd>{{ work_order.customer_name }}</dd></div>
+  <div><dt>Address</dt><dd>{{ work_order.site_address }}</dd></div>
+  <div><dt>Technician</dt><dd>{{ work_order.technician_name }}</dd></div>
+  <div><dt>Submitted</dt><dd><time datetime="{{ closeout.submitted_at.isoformat() }}">{{ closeout.submitted_at | local_time }}</time></dd></div>
+  <div class="details__wide"><dt>Reported problem</dt><dd>{{ work_order.summary }}</dd></div>
+</dl>
+
+{% if closeout.status.value == "failed" %}
+<section class="panel panel--error" aria-labelledby="failed-title">
+  <h2 id="failed-title">{% if closeout.final %}Sync failed{% else %}Processing failed{% endif %}</h2>
+  <p>{{ closeout.last_error }}</p>
+  <p>Attempts: {{ closeout.attempts }}.</p>
+  <form method="post" action="/office/closeouts/{{ closeout.id }}/retry">
+    <button type="submit" class="button">{% if closeout.final %}Retry sync{% else %}Retry processing{% endif %}</button>
+  </form>
+</section>
+{% elif closeout.status.value in ("queued", "processing") %}
+<section class="panel" aria-labelledby="processing-title">
+  <h2 id="processing-title">Processing</h2>
+  <p>The voice note and photos are being transcribed and read. Refresh in a minute.
+    {% if closeout.last_error %}The last attempt failed and will be retried: {{ closeout.last_error }}{% endif %}</p>
+</section>
+{% elif closeout.approved_at %}
+<section class="panel panel--success" aria-labelledby="approved-title">
+  <h2 id="approved-title">Approved</h2>
+  <p>Approved by {{ closeout.approved_by }} on <time datetime="{{ closeout.approved_at.isoformat() }}">{{ closeout.approved_at | local_time }}</time>.
+    {% if closeout.status.value == "synced" %}Written to the field service system.{% elif closeout.last_error %}The last sync attempt failed and will be retried: {{ closeout.last_error }}{% else %}Waiting to sync.{% endif %}</p>
+</section>
+{% endif %}
+
+<div class="review">
+  <section class="review__evidence" aria-labelledby="evidence-title">
+    <h2 id="evidence-title">What the technician sent</h2>
+    <h3>Voice note</h3>
+    <audio controls preload="metadata" src="/office/media/{{ closeout.audio_file }}" aria-describedby="transcript-title"></audio>
+    <h3 id="transcript-title">Transcript</h3>
+    {% if closeout.transcript %}<blockquote class="transcript">{{ closeout.transcript }}</blockquote>{% else %}<p class="empty">Not transcribed yet.</p>{% endif %}
+
+    <h3>Photos</h3>
+    {% if closeout.photos %}
+    <ul class="photos">
+      {% for photo in closeout.photos %}
+      {% set finding = photo.finding %}
+      <li class="photo">
+        <a href="/office/media/{{ photo.file }}"><img src="/office/media/{{ photo.file }}" alt="Photo {{ loop.index }}{% if finding %}: {{ finding.description }}{% endif %}" loading="lazy"></a>
+        {% if finding %}
+        <dl class="finding">
+          <div><dt>Type</dt><dd>{{ finding.kind | replace("_", " ") | capitalize }}</dd></div>
+          {% for key, label in [("make", "Make"), ("model_number", "Model"), ("serial_number", "Serial")] %}
+          {% if finding[key] %}<div><dt>{{ label }}</dt><dd><code>{{ finding[key] }}</code></dd></div>{% endif %}
+          {% endfor %}
+          {% if finding.kind == "nameplate" and not finding.legible %}<div><dt>Legibility</dt><dd>Partly unreadable</dd></div>{% endif %}
+        </dl>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="empty">No photos.</p>
+    {% endif %}
+  </section>
+
+  <section class="review__draft" aria-labelledby="draft-title">
+    {% if values is none %}
+    <h2 id="draft-title">Draft</h2>
+    <p class="empty">The draft appears here once processing finishes.</p>
+    {% else %}
+    <h2 id="draft-title">{% if closeout.status.value == "needs_review" %}Check and approve{% else %}Approved closeout{% endif %}</h2>
+
+    {% if closeout.status.value == "needs_review" and (closeout.warnings or review_notes) %}
+    <div class="checklist" aria-labelledby="checklist-title">
+      <h3 id="checklist-title">Check before approving</h3>
+      <ul>
+        {% for warning in closeout.warnings %}<li class="checklist__warning"><strong>Automatic check:</strong> {{ warning }}</li>{% endfor %}
+        {% for note in review_notes %}<li><strong>AI note:</strong> {{ note }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% include "_errors.html" %}
+    {% set editable = closeout.status.value == "needs_review" %}
+    <form method="post" action="/office/closeouts/{{ closeout.id }}" class="stack" novalidate>
+      <fieldset class="stack"{% if not editable %} disabled{% endif %}>
+        <legend class="visually-hidden">Closeout details</legend>
+        {% call(describedby, invalid) field("customer_summary", "Summary for the customer", errors, hint="Plain language, no prices.") %}
+        <textarea id="customer_summary" name="customer_summary" rows="4"{{ aria(describedby, invalid) }}>{{ values.customer_summary }}</textarea>
+        {% endcall %}
+        {% call(describedby, invalid) field("work_performed", "Work performed", errors, hint="Technical notes for the job record.") %}
+        <textarea id="work_performed" name="work_performed" rows="5"{{ aria(describedby, invalid) }}>{{ values.work_performed }}</textarea>
+        {% endcall %}
+
+        <fieldset class="parts">
+          <legend>Parts used</legend>
+          <p class="hint">Leave a row blank to ignore it.</p>
+          {% for name, quantity in values.parts %}
+          {% set row = loop.index0 %}
+          <div class="parts__row">
+            {% call(describedby, invalid) field("part_name_" ~ row, "Part " ~ (row + 1), errors) %}
+            <input type="text" id="part_name_{{ row }}" name="part_name" value="{{ name }}"{{ aria(describedby, invalid) }}>
+            {% endcall %}
+            {% call(describedby, invalid) field("part_quantity_" ~ row, "Quantity", errors) %}
+            <input type="number" id="part_quantity_{{ row }}" name="part_quantity" value="{{ quantity }}" min="1" max="999" inputmode="numeric" class="input--short"{{ aria(describedby, invalid) }}>
+            {% endcall %}
+          </div>
+          {% endfor %}
+        </fieldset>
+
+        <fieldset class="stack">
+          <legend>Equipment</legend>
+          {% call(describedby, invalid) field("make", "Make", errors, optional=True) %}
+          <input type="text" id="make" name="make" value="{{ values.make }}"{{ aria(describedby, invalid) }}>
+          {% endcall %}
+          {% call(describedby, invalid) field("model_number", "Model number", errors, optional=True) %}
+          <input type="text" id="model_number" name="model_number" value="{{ values.model_number }}" spellcheck="false"{{ aria(describedby, invalid) }}>
+          {% endcall %}
+          {% call(describedby, invalid) field("serial_number", "Serial number", errors, optional=True) %}
+          <input type="text" id="serial_number" name="serial_number" value="{{ values.serial_number }}" spellcheck="false"{{ aria(describedby, invalid) }}>
+          {% endcall %}
+        </fieldset>
+
+        <fieldset class="stack">
+          <legend>Follow-up</legend>
+          <div class="checkbox">
+            <input type="checkbox" id="follow_up_needed" name="follow_up_needed" value="yes"{% if values.follow_up_needed %} checked{% endif %}>
+            <label for="follow_up_needed">The customer needs follow-up work</label>
+          </div>
+          {% call(describedby, invalid) field("follow_up_reason", "Follow-up work", errors, hint="Required when follow-up is needed.") %}
+          <input type="text" id="follow_up_reason" name="follow_up_reason" value="{{ values.follow_up_reason }}"{{ aria(describedby, invalid) }}>
+          {% endcall %}
+          {% call(describedby, invalid) field("follow_up_urgency", "How soon", errors) %}
+          <select id="follow_up_urgency" name="follow_up_urgency"{{ aria(describedby, invalid) }}>
+            <option value=""{% if values.follow_up_urgency not in urgencies %} selected{% endif %}>Choose</option>
+            {% for urgency in urgencies %}
+            <option value="{{ urgency }}"{% if values.follow_up_urgency == urgency %} selected{% endif %}>{{ urgency | capitalize }}</option>
+            {% endfor %}
+          </select>
+          {% endcall %}
+        </fieldset>
+      </fieldset>
+      {% if editable %}
+      <button type="submit" class="button">Approve and sync</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/office.js" defer></script>{% endblock %}

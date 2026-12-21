@@ -16,6 +16,7 @@ from truckside.models import WorkOrder
 
 FSM_WEBHOOK_SECRET = "test-fsm-webhook-secret-0123456789abcdef"
 CAPTURE_LINK_SECRET = "test-capture-link-secret-0123456789abcdef"
+OFFICE_PASSWORD = "test-office-password"
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://truckside:truckside@localhost:5433/truckside_test"
@@ -30,6 +31,8 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         log_format="console",
         fsm_webhook_secret=FSM_WEBHOOK_SECRET,
         capture_link_secret=CAPTURE_LINK_SECRET,
+        office_password=OFFICE_PASSWORD,
+        session_secret="test-session-secret-0123456789abcdefghij",
         media_dir=tmp_path_factory.mktemp("media"),
         timezone="America/Chicago",
     )
@@ -87,3 +90,13 @@ def work_order(session: Session) -> WorkOrder:
     session.add(work_order)
     session.commit()
     return work_order
+
+
+@pytest.fixture
+def office(client: TestClient) -> TestClient:
+    """The test client, signed in to the office."""
+    response = client.post(
+        "/office/sign-in", data={"username": "office", "password": OFFICE_PASSWORD}
+    )
+    assert response.status_code == 200, response.text
+    return client

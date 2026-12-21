@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Office review: sign-in, a queue by status, a closeout page with the voice note, transcript,
+  photos and findings beside the editable draft, approval, and retry for failed closeouts.
 - `truckside worker`: processes submitted closeouts from a PostgreSQL-backed queue with
   `SKIP LOCKED` claims, leases, exponential backoff and a failed state with the reason.
 - Closeout drafting with Structured Outputs (summary, work performed, parts, equipment,

@@ -12,3 +12,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 6. [AI provider interface and demo mode](0006-ai-provider-interface-and-demo-mode.md)
 7. [Check AI drafts against the evidence](0007-check-drafts-against-evidence.md)
 8. [PostgreSQL work queue with leases](0008-postgresql-work-queue-with-leases.md)
+9. [Office sign-in and session](0009-office-sign-in-and-session.md)

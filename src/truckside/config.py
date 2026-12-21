@@ -21,6 +21,14 @@ class Settings(BaseSettings):
     # Signs technicians' capture links; rotating it invalidates every link.
     capture_link_secret: SecretStr = Field(min_length=32)
     media_dir: Path = Path("media")
+
+    # The office signs in with one shared account (ADR 9).
+    office_username: str = Field(default="office", min_length=1, max_length=100)
+    office_password: SecretStr = Field(min_length=12)
+    # Signs the office session cookie.
+    session_secret: SecretStr = Field(min_length=32)
+    # Mark cookies Secure; enable whenever the app is served over HTTPS.
+    secure_cookies: bool = False
     # Times are stored in UTC and shown in the business's time zone.
     timezone: str = "UTC"
 

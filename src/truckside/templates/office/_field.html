@@ -1,0 +1,10 @@
+{#- Label, hint and error for a field. Set `id`, `label`, optional `hint`, then call the caller body for the control. -#}
+{% macro field(id, label, errors, hint=None, optional=False) -%}
+{% set error = errors.get(id) %}
+<div class="field{{ ' field--error' if error }}">
+  <label for="{{ id }}">{{ label }}{% if optional %} <span class="optional">(optional)</span>{% endif %}</label>
+  {% if hint %}<p class="hint" id="{{ id }}-hint">{{ hint }}</p>{% endif %}
+  {% if error %}<p class="error-message" id="{{ id }}-error"><span class="visually-hidden">Error:</span> {{ error }}</p>{% endif %}
+  {{ caller(describedby=((id ~ '-hint ') if hint else '') ~ ((id ~ '-error') if error else ''), invalid=error is not none) }}
+</div>
+{%- endmacro %}

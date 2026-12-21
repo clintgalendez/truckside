@@ -1,0 +1,48 @@
+{% extends "office/base.html" %}
+{% block title %}Closeouts{% endblock %}
+{% block page %}
+<h1>Closeouts</h1>
+<nav aria-label="Closeout status" class="tabs">
+  <ul>
+    {% for key, label, count in tabs %}
+    <li><a href="/office/closeouts?view={{ key }}"{% if key == view %} aria-current="page"{% endif %}>{{ label }} <span class="count">({{ count }})</span></a></li>
+    {% endfor %}
+  </ul>
+</nav>
+{% set label = (tabs | selectattr(0, "equalto", view) | first)[1] %}
+{% if items %}
+<div class="table-wrap" role="region" aria-labelledby="table-title" tabindex="0">
+  <table>
+    <caption class="visually-hidden" id="table-title">{{ label }} closeouts, oldest first</caption>
+    <thead>
+      <tr>
+        <th scope="col">Work order</th>
+        <th scope="col">Customer</th>
+        <th scope="col">Technician</th>
+        <th scope="col">Submitted</th>
+        <th scope="col">Status</th>
+        <th scope="col">Checks</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for closeout in items %}
+      <tr>
+        <th scope="row"><a href="/office/closeouts/{{ closeout.id }}">{{ closeout.work_order.external_id }}</a></th>
+        <td>{{ closeout.work_order.customer_name }}</td>
+        <td>{{ closeout.work_order.technician_name }}</td>
+        <td><time datetime="{{ closeout.submitted_at.isoformat() }}">{{ closeout.submitted_at | local_time }}</time></td>
+        <td><span class="badge badge--{{ closeout.status.value }}">{{ closeout.status | status_label }}</span></td>
+        <td>
+          {% if closeout.warnings %}<span class="badge badge--warning">{{ closeout.warnings | length }} to check</span>
+          {% elif closeout.status.value == "failed" %}<span class="badge badge--failed">See reason</span>
+          {% else %}None{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No closeouts here.</p>
+{% endif %}
+{% endblock %}

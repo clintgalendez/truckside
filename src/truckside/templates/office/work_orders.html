@@ -1,0 +1,37 @@
+{% extends "office/base.html" %}
+{% block title %}Work orders{% endblock %}
+{% block page %}
+<h1>Work orders</h1>
+<p class="lead">Work orders arrive from the field service system. Send the technician the capture link for their job.</p>
+{% if items %}
+<div class="table-wrap" role="region" aria-labelledby="table-title" tabindex="0">
+  <table>
+    <caption class="visually-hidden" id="table-title">Work orders, latest scheduled first</caption>
+    <thead>
+      <tr>
+        <th scope="col">Work order</th>
+        <th scope="col">Scheduled</th>
+        <th scope="col">Customer</th>
+        <th scope="col">Technician</th>
+        <th scope="col">Closeout</th>
+        <th scope="col">Capture link</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for work_order, status, link in items %}
+      <tr>
+        <th scope="row">{{ work_order.external_id }}<span class="cell-note">{{ work_order.trade }}</span></th>
+        <td><time datetime="{{ work_order.scheduled_start.isoformat() }}">{{ work_order.scheduled_start | local_time }}</time></td>
+        <td>{{ work_order.customer_name }}<span class="cell-note">{{ work_order.site_address }}</span></td>
+        <td>{{ work_order.technician_name }}</td>
+        <td>{% if status %}<span class="badge badge--{{ status.value }}">{{ status | status_label }}</span>{% else %}Not submitted{% endif %}</td>
+        <td><a href="{{ link }}" class="capture-link">Open<span class="visually-hidden"> capture page for {{ work_order.external_id }}</span></a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No work orders yet. They appear here when the field service system sends them.</p>
+{% endif %}
+{% endblock %}
