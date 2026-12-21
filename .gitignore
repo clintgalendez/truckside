@@ -13,9 +13,9 @@ dist/
 .coverage
 htmlcov/
 
-# Local configuration and data
+# Local configuration and data (/media is the default MEDIA_DIR for uploads)
 .env
-media/
+/media/
 test-results/
 
 # OS and editors

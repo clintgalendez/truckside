@@ -8,7 +8,14 @@ from truckside.config import ConfigError, Settings, load_settings
 
 @pytest.fixture(autouse=True)
 def _no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    for name in ("DATABASE_URL", "FSM_WEBHOOK_SECRET", "CAPTURE_LINK_SECRET", "TIMEZONE"):
+    for name in (
+        "DATABASE_URL",
+        "FSM_WEBHOOK_SECRET",
+        "CAPTURE_LINK_SECRET",
+        "TIMEZONE",
+        "AI_PROVIDER",
+        "OPENAI_API_KEY",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)  # so a developer's .env is not picked up
 
@@ -56,4 +63,13 @@ def test_postgres_urls_use_psycopg(url: str) -> None:
 def test_rejects_other_databases(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "mysql://u:p@db/app")
     with pytest.raises(ConfigError, match=r"DATABASE_URL: Value error, must be a PostgreSQL URL"):
+        load_settings()
+
+
+def test_openai_provider_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db/app")
+    monkeypatch.setenv("FSM_WEBHOOK_SECRET", "s" * 32)
+    monkeypatch.setenv("CAPTURE_LINK_SECRET", "c" * 32)
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    with pytest.raises(ConfigError, match=r"OPENAI_API_KEY is required when AI_PROVIDER is openai"):
         load_settings()
