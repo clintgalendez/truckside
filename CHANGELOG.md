@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Signed `closeout.synced` events for workflow tools after each sync, with a stable event id,
+  and an example n8n workflow that verifies the signature, branches on follow-ups and answers
+  only after its action succeeds.
 - Sync of approved closeouts to the field service system over REST (note, completion and
   follow-up request) with idempotency keys, retries and a Retry sync action; and
   `truckside fsm-sandbox`, an in-memory implementation of the contract for local runs and tests.

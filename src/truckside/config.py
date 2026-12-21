@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     fsm_api_token: SecretStr = Field(min_length=16)
     fsm_timeout_seconds: float = Field(default=15, gt=0)
 
+    # Optional: where to send signed closeout.synced events (an n8n, Make or Zapier webhook).
+    automation_webhook_url: HttpUrl | None = None
+    automation_webhook_secret: SecretStr | None = Field(default=None, min_length=32)
+
     # "demo" returns scripted results for the bundled samples, so no API key is needed.
     ai_provider: Literal["demo", "openai"] = "demo"
     openai_api_key: SecretStr | None = None
@@ -66,9 +70,11 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def _key_for_openai(self) -> Settings:
+    def _required_together(self) -> Settings:
         if self.ai_provider == "openai" and self.openai_api_key is None:
             raise ValueError("OPENAI_API_KEY is required when AI_PROVIDER is openai")
+        if self.automation_webhook_url and self.automation_webhook_secret is None:
+            raise ValueError("AUTOMATION_WEBHOOK_SECRET is required with AUTOMATION_WEBHOOK_URL")
         return self
 
 

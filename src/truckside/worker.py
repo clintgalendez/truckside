@@ -14,17 +14,20 @@ from datetime import timedelta
 from pathlib import Path
 from types import FrameType
 
+import httpx2
 import structlog
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, selectinload, sessionmaker
 
 from truckside.ai import AIProvider, JobContext, PermanentAIError, TransientAIError, make_provider
+from truckside.automation import AutomationWebhook, closeout_synced
 from truckside.config import Settings
 from truckside.db import make_engine, make_session_factory
 from truckside.drafting import process
-from truckside.fsm import FieldServiceClient, PermanentFsmError, TransientFsmError, make_fsm_client
+from truckside.fsm import FieldServiceClient, make_fsm_client
 from truckside.models import Closeout, CloseoutStatus, Photo
+from truckside.outbound import PermanentSyncError, TransientSyncError
 from truckside.review import FinalCloseout
 
 log = structlog.get_logger(__name__)
@@ -105,7 +108,7 @@ def finish(
 
     Returns the new status, or None if the claim was lost.
     """
-    permanent = isinstance(error, PermanentAIError | PermanentFsmError)
+    permanent = isinstance(error, PermanentAIError | PermanentSyncError)
     retry = not permanent and claimed.attempts < MAX_ATTEMPTS
     status = pending if retry else CloseoutStatus.FAILED
     updated = session.execute(
@@ -216,8 +219,14 @@ def process_one(session: Session, provider: AIProvider, media_dir: Path) -> bool
     return True
 
 
-def sync_one(session: Session, fsm: FieldServiceClient) -> bool:
-    """Claim and sync one approved closeout. Returns False when nothing was due."""
+def sync_one(
+    session: Session, fsm: FieldServiceClient, webhook: AutomationWebhook | None = None
+) -> bool:
+    """Claim and sync one approved closeout. Returns False when nothing was due.
+
+    Syncing writes to the FSM, then sends the ``closeout.synced`` event if a webhook is set.
+    A failure in either retries both; the FSM writes replay as no-ops (ADR 10, ADR 11).
+    """
     working = CloseoutStatus.SYNCING
     claimed = claim(session, CloseoutStatus.APPROVED, working)
     session.commit()
@@ -231,11 +240,14 @@ def sync_one(session: Session, fsm: FieldServiceClient) -> bool:
     ).one()
     work_order = closeout.work_order.external_id
     final = FinalCloseout.model_validate(closeout.final)
+    event = closeout_synced(closeout, final)
     session.rollback()
 
     try:
         fsm.sync_closeout(claimed.closeout_id, work_order, final)
-    except (TransientFsmError, PermanentFsmError) as exc:
+        if webhook:
+            webhook.send(event)
+    except (TransientSyncError, PermanentSyncError) as exc:
         status = finish(session, claimed, working, exc, pending=CloseoutStatus.APPROVED)
         session.commit()
         log_.warning("sync_failed", error=str(exc), status=status)
@@ -274,6 +286,7 @@ def run(
     fsm: FieldServiceClient,
     media_dir: Path,
     stop: threading.Event,
+    webhook: AutomationWebhook | None = None,
 ) -> None:
     """Process and sync until ``stop`` is set, sleeping briefly when there is nothing to do."""
     log.info("worker_started")
@@ -281,7 +294,7 @@ def run(
         try:
             with sessions() as session:
                 processed = process_one(session, provider, media_dir)
-                synced = sync_one(session, fsm)
+                synced = sync_one(session, fsm, webhook)
                 worked = processed or synced
         except OperationalError:
             # The database is unreachable (restart, failover). Leases cover in-flight work.
@@ -308,7 +321,15 @@ def main(settings: Settings) -> None:
         settings.fsm_api_token.get_secret_value(),
         settings.fsm_timeout_seconds,
     )
+    webhook = None
+    if settings.automation_webhook_url and settings.automation_webhook_secret:
+        webhook = AutomationWebhook(
+            httpx2.Client(timeout=settings.fsm_timeout_seconds),
+            str(settings.automation_webhook_url),
+            settings.automation_webhook_secret.get_secret_value(),
+        )
+    sessions = make_session_factory(engine)
     try:
-        run(make_session_factory(engine), make_provider(settings), fsm, settings.media_dir, stop)
+        run(sessions, make_provider(settings), fsm, settings.media_dir, stop, webhook)
     finally:
         engine.dispose()
