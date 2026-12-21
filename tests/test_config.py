@@ -17,6 +17,8 @@ def _no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "OPENAI_API_KEY",
         "OFFICE_PASSWORD",
         "SESSION_SECRET",
+        "FSM_BASE_URL",
+        "FSM_API_TOKEN",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)  # so a developer's .env is not picked up
@@ -60,6 +62,8 @@ def test_postgres_urls_use_psycopg(url: str) -> None:
         capture_link_secret="c" * 32,
         office_password="p" * 12,
         session_secret="x" * 32,
+        fsm_base_url="http://fsm.test",
+        fsm_api_token="t" * 16,
     )
     assert settings.database_url == "postgresql+psycopg://u:p@db/app"
 
@@ -76,6 +80,8 @@ def test_openai_provider_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CAPTURE_LINK_SECRET", "c" * 32)
     monkeypatch.setenv("OFFICE_PASSWORD", "p" * 12)
     monkeypatch.setenv("SESSION_SECRET", "x" * 32)
+    monkeypatch.setenv("FSM_BASE_URL", "http://fsm.test")
+    monkeypatch.setenv("FSM_API_TOKEN", "t" * 16)
     monkeypatch.setenv("AI_PROVIDER", "openai")
     with pytest.raises(ConfigError, match=r"OPENAI_API_KEY is required when AI_PROVIDER is openai"):
         load_settings()

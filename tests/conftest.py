@@ -17,6 +17,7 @@ from truckside.models import WorkOrder
 FSM_WEBHOOK_SECRET = "test-fsm-webhook-secret-0123456789abcdef"
 CAPTURE_LINK_SECRET = "test-capture-link-secret-0123456789abcdef"
 OFFICE_PASSWORD = "test-office-password"
+FSM_API_TOKEN = "test-fsm-api-token-0123"
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://truckside:truckside@localhost:5433/truckside_test"
@@ -33,6 +34,8 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         capture_link_secret=CAPTURE_LINK_SECRET,
         office_password=OFFICE_PASSWORD,
         session_secret="test-session-secret-0123456789abcdefghij",
+        fsm_base_url="http://fsm.test",
+        fsm_api_token=FSM_API_TOKEN,
         media_dir=tmp_path_factory.mktemp("media"),
         timezone="America/Chicago",
     )

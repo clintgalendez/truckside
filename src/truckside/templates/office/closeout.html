@@ -35,7 +35,7 @@
 <section class="panel panel--success" aria-labelledby="approved-title">
   <h2 id="approved-title">Approved</h2>
   <p>Approved by {{ closeout.approved_by }} on <time datetime="{{ closeout.approved_at.isoformat() }}">{{ closeout.approved_at | local_time }}</time>.
-    {% if closeout.status.value == "synced" %}Written to the field service system.{% elif closeout.last_error %}The last sync attempt failed and will be retried: {{ closeout.last_error }}{% else %}Waiting to sync.{% endif %}</p>
+    {% if closeout.status.value == "synced" %}Written to the field service system on <time datetime="{{ closeout.synced_at.isoformat() }}">{{ closeout.synced_at | local_time }}</time>.{% elif closeout.last_error %}The last sync attempt failed and will be retried: {{ closeout.last_error }}{% else %}Waiting to sync.{% endif %}</p>
 </section>
 {% endif %}
 

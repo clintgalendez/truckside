@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import Field, HttpUrl, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     secure_cookies: bool = False
     # Times are stored in UTC and shown in the business's time zone.
     timezone: str = "UTC"
+
+    # The field service system's REST API, where approved closeouts are written.
+    fsm_base_url: HttpUrl
+    fsm_api_token: SecretStr = Field(min_length=16)
+    fsm_timeout_seconds: float = Field(default=15, gt=0)
 
     # "demo" returns scripted results for the bundled samples, so no API key is needed.
     ai_provider: Literal["demo", "openai"] = "demo"
