@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_transcription_model: str = "gpt-transcribe"
     openai_vision_model: str = "gpt-6.1-terra"
+    openai_draft_model: str = "gpt-6-luna"
     openai_timeout_seconds: float = Field(default=60, gt=0)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"

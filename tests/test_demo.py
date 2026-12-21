@@ -4,10 +4,11 @@ from pathlib import Path
 import pytest
 
 from tests.media import image, wav
-from truckside.ai import JobContext
+from truckside.ai import DraftRequest, JobContext
 from truckside.demo import (
     DEMO_DIR,
     NOT_ANALYSED,
+    NOT_DRAFTED,
     NOT_TRANSCRIBED,
     SAMPLE_MEDIA,
     DemoProvider,
@@ -61,3 +62,9 @@ def test_unknown_photos_are_labelled_not_analysed(
     photo = tmp_path / "photo.jpg"
     photo.write_bytes(image(size=size))
     assert demo.analyse_photo(photo, JOB) == NOT_ANALYSED
+
+
+def test_unknown_transcripts_get_a_labelled_empty_draft(demo: DemoProvider) -> None:
+    draft = demo.draft_closeout(DraftRequest(job=JOB, transcript="Something else.", photos=[]))
+    assert draft == NOT_DRAFTED
+    assert draft.review_notes[0].startswith("Demo mode")

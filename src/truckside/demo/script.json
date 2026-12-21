@@ -1,10 +1,55 @@
 {
+  "_comment": "Scripted demo results for the synthetic sample media, written to resemble model output. They are not real model output. The WO-20418 draft deliberately transposes two serial digits so the demo shows the evidence check.",
   "voice_notes": {
     "wo-20417-voice-note.m4a": {
-      "transcript": "Closing out 2417. The outdoor unit's dual run capacitor was bulged and testing at 30 microfarads on the herm side, rated 45. I replaced it with a new 45/5 microfarad, 440 volt dual run capacitor. Compressor and fan started right up, and supply air was up to 98 degrees after 15 minutes. Nameplate photo is attached. The outdoor coil is packed with cottonwood, so I'd recommend a coil cleaning visit in the spring. Not urgent."
+      "transcript": "Closing out 2417. The outdoor unit's dual run capacitor was bulged and testing at 30 microfarads on the herm side, rated 45. I replaced it with a new 45/5 microfarad, 440 volt dual run capacitor. Compressor and fan started right up, and supply air was up to 98 degrees after 15 minutes. Nameplate photo is attached. The outdoor coil is packed with cottonwood, so I'd recommend a coil cleaning visit in the spring. Not urgent.",
+      "draft": {
+        "customer_summary": "The outdoor unit of your heat pump had a failed capacitor, which stopped the compressor from starting. We replaced it and the system is heating normally again. The outdoor coil is clogged with cottonwood, so we recommend booking a coil cleaning in the spring.",
+        "work_performed": "Dual run capacitor bulged; HERM side tested 30 uF against a 45 uF rating. Replaced with a 45/5 uF 440 V dual run capacitor. Compressor and outdoor fan started; supply air reached 98 F after 15 minutes. Outdoor coil heavily loaded with cottonwood.",
+        "parts_used": [
+          {
+            "name": "Dual run capacitor, 45/5 uF, 440 V",
+            "quantity": 1
+          }
+        ],
+        "equipment": {
+          "make": "Aldermoor Climate",
+          "model_number": "AHP-4024S",
+          "serial_number": "2219K0447"
+        },
+        "follow_up": {
+          "needed": true,
+          "reason": "Clean the outdoor coil (cottonwood build-up).",
+          "urgency": "routine"
+        },
+        "review_notes": []
+      }
     },
     "wo-20418-voice-note.m4a": {
-      "transcript": "Work order 2418, no hot water. The pilot wouldn't stay lit, so I replaced the thermocouple with a 24 inch universal thermocouple, relit the pilot and the burner is holding. Water was at 120 degrees at the kitchen tap when I left. The temperature and pressure relief valve is weeping a little into the drain line. It should be replaced soon, I'd say within a couple of weeks."
+      "transcript": "Work order 2418, no hot water. The pilot wouldn't stay lit, so I replaced the thermocouple with a 24 inch universal thermocouple, relit the pilot and the burner is holding. Water was at 120 degrees at the kitchen tap when I left. The temperature and pressure relief valve is weeping a little into the drain line. It should be replaced soon, I'd say within a couple of weeks.",
+      "draft": {
+        "customer_summary": "Your water heater's pilot light would not stay lit because of a worn thermocouple. We replaced it and you have hot water again. The temperature and pressure relief valve is leaking slightly and should be replaced within the next couple of weeks.",
+        "work_performed": "Pilot would not stay lit. Replaced thermocouple (24 in universal), relit pilot; burner holding. 120 F at the kitchen tap on departure. Temperature and pressure relief valve weeping into the drain line.",
+        "parts_used": [
+          {
+            "name": "Universal thermocouple, 24 in",
+            "quantity": 1
+          }
+        ],
+        "equipment": {
+          "make": "Kestrelford Water Heaters",
+          "model_number": "KWH-40G-NV",
+          "serial_number": "W23-118824"
+        },
+        "follow_up": {
+          "needed": true,
+          "reason": "Replace the weeping temperature and pressure relief valve.",
+          "urgency": "soon"
+        },
+        "review_notes": [
+          "The technician did not say whether the relief valve replacement was quoted to the customer."
+        ]
+      }
     }
   },
   "photos": {

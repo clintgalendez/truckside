@@ -52,10 +52,61 @@ class PhotoFinding(BaseModel):
     )
 
 
+class Part(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(description="The part as the technician described it, with its rating.")
+    quantity: int = Field(description="How many were installed.")
+
+
+class Equipment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    make: str | None
+    model_number: str | None
+    serial_number: str | None
+
+
+class FollowUp(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    needed: bool = Field(description="True only if the technician recommends more work.")
+    reason: str | None = Field(description="The recommended work, or null.")
+    urgency: Literal["none", "routine", "soon", "urgent"]
+
+
+class CloseoutDraft(BaseModel):
+    """The closeout fields the field service system needs. Also the Structured Outputs schema."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    customer_summary: str = Field(
+        description="Two to four plain sentences for the customer: what was wrong, what was done "
+        "and any recommendation. No jargon and no prices."
+    )
+    work_performed: str = Field(
+        description="Concise technical notes for the job record, including measurements."
+    )
+    parts_used: list[Part] = Field(description="Only parts the technician says they installed.")
+    equipment: Equipment
+    follow_up: FollowUp
+    review_notes: list[str] = Field(
+        description="Anything ambiguous that the office should check. Empty if nothing."
+    )
+
+
+class DraftRequest(BaseModel):
+    job: JobContext
+    transcript: str
+    photos: list[PhotoFinding]
+
+
 class AIProvider(Protocol):
     def transcribe(self, audio: Path, job: JobContext) -> str: ...
 
     def analyse_photo(self, photo: Path, job: JobContext) -> PhotoFinding: ...
+
+    def draft_closeout(self, request: DraftRequest) -> CloseoutDraft: ...
 
 
 PROMPT_SUMMARY_CHARS = 500
@@ -73,6 +124,20 @@ number exactly as printed, character for character. Use null for anything you ca
 confidence and never guess characters. Set legible to false if any of them is partly unreadable.
 """
 
+DRAFT_INSTRUCTIONS = """\
+You write the closeout for a field service job from the technician's voice note transcript and
+the findings from their photos. The input is JSON.
+Use only facts stated in the transcript, the photo findings or the work order. Never invent
+parts, quantities, measurements, makes, model numbers or serial numbers.
+For make, model and serial numbers prefer the photo findings: speech recognition garbles them.
+Copy them exactly. Use null when no evidence gives them.
+List a part only if the technician says it was installed; use quantity 1 when they mention a
+single part without a number.
+Set follow_up.needed only when the technician recommends more work, and take the urgency from
+their words: routine (whenever convenient), soon (within weeks), urgent (safety or no service).
+Add a review note for anything ambiguous, contradictory or missing that the office should check.
+"""
+
 
 class OpenAIProvider:
     def __init__(
@@ -81,10 +146,12 @@ class OpenAIProvider:
         *,
         transcription_model: str,
         vision_model: str,
+        draft_model: str,
     ) -> None:
         self._client = client
         self._transcription_model = transcription_model
         self._vision_model = vision_model
+        self._draft_model = draft_model
 
     def transcribe(self, audio: Path, job: JobContext) -> str:
         with _classified("transcription"), audio.open("rb") as file:
@@ -135,6 +202,19 @@ class OpenAIProvider:
             raise PermanentAIError("photo analysis: the model returned no result or refused")
         return response.output_parsed
 
+    def draft_closeout(self, request: DraftRequest) -> CloseoutDraft:
+        with _classified("drafting"):
+            response = self._client.responses.parse(
+                model=self._draft_model,
+                instructions=DRAFT_INSTRUCTIONS,
+                input=request.model_dump_json(),
+                text_format=CloseoutDraft,
+                store=False,
+            )
+        if response.output_parsed is None:
+            raise PermanentAIError("drafting: the model returned no result or refused")
+        return response.output_parsed
+
 
 @contextmanager
 def _classified(step: str) -> Iterator[None]:
@@ -167,4 +247,5 @@ def make_provider(settings: Settings) -> AIProvider:
         client,
         transcription_model=settings.openai_transcription_model,
         vision_model=settings.openai_vision_model,
+        draft_model=settings.openai_draft_model,
     )

@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Closeout drafting with Structured Outputs (summary, work performed, parts, equipment,
+  follow-up) and a deterministic check that flags model or serial numbers with no source in the
+  voice note or photos.
 - Speech-to-text and photo recognition through the OpenAI API (transcription endpoint and the
   Responses API with Structured Outputs), and a demo provider with synthetic sample media so the
   system runs without an API key.

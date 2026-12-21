@@ -10,3 +10,4 @@ downsides accepted. All records below are accepted unless marked otherwise.
 4. [Signed webhooks and out-of-order delivery](0004-signed-webhooks-and-out-of-order-delivery.md)
 5. [Capture links and upload handling](0005-capture-links-and-upload-handling.md)
 6. [AI provider interface and demo mode](0006-ai-provider-interface-and-demo-mode.md)
+7. [Check AI drafts against the evidence](0007-check-drafts-against-evidence.md)

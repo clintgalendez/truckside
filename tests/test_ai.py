@@ -11,6 +11,8 @@ from pydantic import SecretStr
 
 from tests.media import image, wav
 from truckside.ai import (
+    CloseoutDraft,
+    DraftRequest,
     JobContext,
     OpenAIProvider,
     PermanentAIError,
@@ -40,7 +42,12 @@ def provider(handler: Handler) -> OpenAIProvider:
         max_retries=0,
         http_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
     )
-    return OpenAIProvider(client, transcription_model="stt-model", vision_model="vision-model")
+    return OpenAIProvider(
+        client,
+        transcription_model="stt-model",
+        vision_model="vision-model",
+        draft_model="draft-model",
+    )
 
 
 def response_with(content: list[dict[str, object]]) -> httpx2.Response:
@@ -148,6 +155,45 @@ def test_analyse_photo_sends_the_image_with_a_strict_schema(photo: Path) -> None
     assert text_format["type"] == "json_schema"
     assert text_format["strict"] is True
     assert set(text_format["schema"]["required"]) == set(FINDING)
+
+
+DRAFT = {
+    "customer_summary": "We replaced a failed capacitor.",
+    "work_performed": "Replaced dual run capacitor.",
+    "parts_used": [{"name": "Dual run capacitor 45/5 uF", "quantity": 1}],
+    "equipment": {"make": "Aldermoor Climate", "model_number": "AHP-4024S", "serial_number": None},
+    "follow_up": {"needed": False, "reason": None, "urgency": "none"},
+    "review_notes": [],
+}
+
+
+def test_draft_closeout_sends_the_evidence_as_json_with_a_strict_schema() -> None:
+    seen: list[dict[str, object]] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(json.loads(request.read()))
+        return output_text(DRAFT)
+
+    request = DraftRequest(
+        job=JOB, transcript="Replaced the capacitor.", photos=[PhotoFinding.model_validate(FINDING)]
+    )
+    assert provider(handler).draft_closeout(request) == CloseoutDraft.model_validate(DRAFT)
+
+    [body] = seen
+    assert body["model"] == "draft-model"
+    assert body["store"] is False
+    assert "Never invent" in body["instructions"]  # type: ignore[operator]
+    assert DraftRequest.model_validate_json(body["input"]) == request  # type: ignore[arg-type]
+    schema = body["text"]["format"]["schema"]  # type: ignore[index]
+    assert body["text"]["format"]["strict"] is True  # type: ignore[index]
+    assert set(schema["required"]) == set(DRAFT)
+
+
+def test_draft_refusals_are_permanent_errors() -> None:
+    refusal = response_with([{"type": "refusal", "refusal": "No."}])
+    request = DraftRequest(job=JOB, transcript="x", photos=[])
+    with pytest.raises(PermanentAIError, match="drafting"):
+        provider(lambda _: refusal).draft_closeout(request)
 
 
 def test_refusals_are_permanent_errors(photo: Path) -> None:
