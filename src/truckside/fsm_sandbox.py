@@ -9,7 +9,6 @@ import hashlib
 import hmac
 import itertools
 import json
-import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -18,7 +17,8 @@ from typing import Any, Literal
 import uvicorn
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from truckside.demo import DEMO_DIR
 
@@ -158,8 +158,24 @@ def create_sandbox(token: str, work_order_ids: list[str] | None = None) -> FastA
     return app
 
 
+class SandboxSettings(BaseSettings):
+    """Only the token: the sandbox stands in for another system and needs no Truckside settings.
+
+    Read from the environment or ``.env``, like Truckside's own settings.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+    fsm_api_token: SecretStr = Field(min_length=16)
+
+
+def load_token() -> str:
+    try:
+        return SandboxSettings().fsm_api_token.get_secret_value()
+    except ValidationError:
+        raise SystemExit(
+            "FSM_API_TOKEN must be set (16+ characters) for the FSM sandbox."
+        ) from None
+
+
 def main(host: str, port: int) -> None:
-    token = os.environ.get("FSM_API_TOKEN", "")
-    if len(token) < 16:
-        raise SystemExit("FSM_API_TOKEN must be set (16+ characters) for the FSM sandbox.")
-    uvicorn.run(create_sandbox(token), host=host, port=port, log_config=None)
+    uvicorn.run(create_sandbox(load_token()), host=host, port=port, log_config=None)

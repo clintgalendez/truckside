@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -7,7 +8,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import FSM_API_TOKEN
 from truckside.ai import Equipment, FollowUp, Part
 from truckside.fsm import FieldServiceClient, PermanentFsmError, TransientFsmError
-from truckside.fsm_sandbox import create_sandbox
+from truckside.fsm_sandbox import create_sandbox, load_token
 from truckside.review import FinalCloseout
 
 FINAL = FinalCloseout(
@@ -131,3 +132,18 @@ def test_sandbox_requires_an_idempotency_key_and_a_token(sandbox: TestClient) ->
     assert sandbox.post("/work-orders/WO-1/notes", json={"body": "a"}).status_code == 422
     del sandbox.headers["Authorization"]
     assert sandbox.get("/work-orders/WO-1").status_code == 401
+
+
+def test_sandbox_reads_its_token_from_the_environment_or_dotenv(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FSM_API_TOKEN", raising=False)
+    with pytest.raises(SystemExit, match="FSM_API_TOKEN must be set"):
+        load_token()
+
+    (tmp_path / ".env").write_text("FSM_API_TOKEN=token-from-dotenv-0123\n")
+    assert load_token() == "token-from-dotenv-0123"
+
+    monkeypatch.setenv("FSM_API_TOKEN", "token-from-environment")
+    assert load_token() == "token-from-environment"
