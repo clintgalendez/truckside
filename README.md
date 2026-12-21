@@ -174,7 +174,7 @@ compose.yaml, Dockerfile, Makefile
 | Custom business app | Mobile [capture page](src/truckside/capture.py) and [office review](src/truckside/office.py) with validated edits ([`review.py`](src/truckside/review.py)) (#5, #9) |
 | REST API integration | [`fsm.py`](src/truckside/fsm.py) with idempotency keys and retry classification; a [stand-in FSM](src/truckside/fsm_sandbox.py) implementing the contract (#10) |
 | Webhooks | Signed, replay-protected [inbound](src/truckside/work_orders.py) and [outbound](src/truckside/automation.py) webhooks sharing [`signatures.py`](src/truckside/signatures.py) (#4, #11) |
-| Workflow automation | [n8n workflow](integrations/n8n/) that verifies signatures, dedupes and branches; tested against a real n8n (#11) |
+| Workflow automation | [n8n workflow](integrations/n8n/) that verifies signatures, branches, and acknowledges only after its action succeeds so failures are retried; tested against a real n8n (#11) |
 | PostgreSQL | [Schema and migrations](src/truckside/migrations/versions/), upserts that ignore stale events, a [work queue](src/truckside/worker.py) with `SKIP LOCKED`, leases and guarded writes (#3, #4, #8) |
 | Reliability | Retries with backoff, lease renewal, permanent vs transient errors, at-least-once events with stable ids (#8, #10, #11) |
 | Security | HMAC signatures, unguessable capture links, upload checks, session auth with an origin check, security headers, non-root container, pinned CI actions (#4, #5, #9, #12) |

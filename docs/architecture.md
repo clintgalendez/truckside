@@ -79,7 +79,7 @@ sequenceDiagram
 | Work order events | FSM → Truckside | `work_order.assigned`/`updated` JSON, `FSM-Signature: t=…,v1=…` HMAC-SHA256, 5-minute window | 401 on a bad signature; 202 and ignored for unknown event types; older updates never overwrite newer ones (ADR 4) |
 | Speech, vision, drafting | Truckside → OpenAI | Official SDK, `store=False`, strict JSON schemas from Pydantic models | Timeouts, 408, 409, 429 and 5xx retry; refusals and invalid output fail with a reason (ADR 6) |
 | Closeout sync | Truckside → FSM | `POST /work-orders/{id}/notes`, `/complete`, `/follow-ups`, bearer token, `Idempotency-Key: truckside-closeout-<id>-<step>` | Same retry rules; other 4xx fail with the FSM's message; retries never duplicate writes (ADR 10) |
-| Automation events | Truckside → workflow tool | `closeout.synced` JSON with a stable `id`, `Truckside-Signature` HMAC-SHA256 | Part of the sync job, so delivery is at least once; receivers dedupe on `id` (ADR 11) |
+| Automation events | Truckside → workflow tool | `closeout.synced` JSON with a stable `id`, `Truckside-Signature` HMAC-SHA256 | Part of the sync job, so delivery is at least once; receivers make their actions idempotent on `id` (ADR 11) |
 
 ## Data
 
