@@ -6,8 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+First release.
+
 ### Added
 
+- README with screenshots, quick start and trade-offs, and an architecture document covering
+  the closeout lifecycle, integrations, data and security.
 - Browser tests with Playwright: the capture-to-sync journey, axe-core WCAG 2.2 AA checks on
   every page and state, and keyboard-only sign-in, capture and approval; run in CI with traces.
 - One-command local stack: `make up` builds a non-root image and starts PostgreSQL, the app,
@@ -22,7 +28,7 @@ All notable changes to this project are documented here. The format follows
 - Office review: sign-in, a queue by status, a closeout page with the voice note, transcript,
   photos and findings beside the editable draft, approval, and retry for failed closeouts.
 - `truckside worker`: processes submitted closeouts from a PostgreSQL-backed queue with
-  `SKIP LOCKED` claims, leases, exponential backoff and a failed state with the reason.
+  `SKIP LOCKED` claims, renewed leases, exponential backoff and a failed state with the reason.
 - Closeout drafting with Structured Outputs (summary, work performed, parts, equipment,
   follow-up) and a deterministic check that flags model or serial numbers with no source in the
   voice note or photos.
@@ -40,3 +46,6 @@ All notable changes to this project are documented here. The format follows
 ### Security
 
 - CI actions are pinned to commit SHAs, and checkouts no longer keep the GitHub token.
+
+[Unreleased]: https://github.com/clintgalendez/truckside/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/clintgalendez/truckside/releases/tag/v1.0.0
