@@ -1,28 +1,16 @@
 """Database rows for tests."""
 
-import shutil
-
 from sqlalchemy.orm import Session
 
 from truckside.config import Settings
-from truckside.demo import SAMPLE_MEDIA
-from truckside.models import Closeout, Photo, WorkOrder
+from truckside.models import Closeout, WorkOrder
+from truckside.seed import add_sample_closeout
 
 
 def add_closeout(
     session: Session, settings: Settings, work_order: WorkOrder, sample: str = "wo-20417"
 ) -> Closeout:
-    photos = sorted(SAMPLE_MEDIA.glob(f"{sample}-*.jpg"))
-    for path in [SAMPLE_MEDIA / f"{sample}-voice-note.m4a", *photos]:
-        shutil.copy(path, settings.media_dir / path.name)
-    closeout = Closeout(
-        work_order_id=work_order.id,
-        audio_file=f"{sample}-voice-note.m4a",
-        photos=[Photo(position=i, file=path.name) for i, path in enumerate(photos)],
-    )
-    session.add(closeout)
-    session.commit()
-    return closeout
+    return add_sample_closeout(session, settings.media_dir, work_order, sample)
 
 
 def another_work_order(session: Session, work_order: WorkOrder, external_id: str) -> WorkOrder:
