@@ -94,8 +94,10 @@ then loads synthetic demo data: five work orders and two closeouts that the work
 the offline demo provider. When it returns:
 
 - Open <http://localhost:8000> and sign in as `office` / `local-demo-password`.
-- **Closeouts** shows the two demo closeouts ready for review. Approve one, then open it again to
-  see it synced to the FSM. The stand-in FSM's record is at
+- **Closeouts** shows the two demo closeouts. The worker picks them up as soon as it starts, so
+  they reach **Needs review** within a few seconds; if they are still under **Processing**,
+  refresh. Approve one, then open it again to see it synced to the FSM (the worker polls every
+  two seconds). The stand-in FSM's record is at
   `curl -H "Authorization: Bearer local-only-fsm-api-token" localhost:8090/work-orders/WO-20417`.
 - **Work orders** lists the capture links. Open one on your phone or in a narrow window to send a
   closeout as a technician. In demo mode, the bundled sample files in

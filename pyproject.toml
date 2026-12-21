@@ -1,6 +1,6 @@
 [project]
 name = "truckside"
-version = "0.1.0"
+version = "1.0.0"
 description = "Turn a field technician's voice note and photos into a reviewed job closeout, then sync it to the field service system."
 readme = "README.md"
 license = "MIT"
