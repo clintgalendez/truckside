@@ -79,6 +79,10 @@ def test_office_pages(page: Page, stack: Stack, reviewable: Closeout) -> None:
     page.get_by_label("Summary for the customer").fill("We relit your water heater.")
     page.get_by_role("button", name="Approve and sync").click()
     expect(page.get_by_role("status")).to_be_visible()
+    assert_accessible(page)  # the queue, with the confirmation
+
+    page.goto(f"{stack.url}/office/closeouts/{reviewable.id}")
+    expect(page.get_by_role("heading", name="Approved closeout")).to_be_visible()
     assert_accessible(page)  # approved, read-only
 
 
