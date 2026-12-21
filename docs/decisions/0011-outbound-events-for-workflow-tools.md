@@ -21,13 +21,17 @@ request claiming to come from Truckside did.
 - **At least once, with a stable id**: the event is part of the sync job. If the receiver is down
   or returns 5xx, 408, 409 or 429, the whole sync retries with backoff; the FSM writes replay as
   no-ops (ADR 10) and the event is re-sent with the same `id` (`evt_closeout_<id>_synced`), built
-  from stored data only, so the body is identical. Receivers dedupe on `id`. Other 4xx responses
+  from stored data only, so the body is identical. Receivers make their actions idempotent on
+  `id`. Other 4xx responses
   fail the closeout with a readable reason and a Retry sync button.
 - **Errors and logs name the hook, not the URL**, because n8n, Make and Zapier URLs often work
   as secrets.
 - **An n8n workflow** in `integrations/n8n/` shows the receiving side: verify the signature over
-  the raw body, acknowledge, skip repeats with Remove Duplicates, branch on whether a follow-up
-  is needed.
+  the raw body, branch on whether a follow-up is needed, and answer 200 only after the action
+  succeeds, so a failure downstream becomes a 500 that Truckside retries. The action gets the
+  event `id` as its idempotency key. It does not use n8n's Remove Duplicates node: tested against
+  n8n 3.6.8, that node records an id even when a later node fails, which turns a retry into a
+  silent loss.
 
 ## Consequences
 
