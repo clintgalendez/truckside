@@ -19,6 +19,8 @@ def _no_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         "SESSION_SECRET",
         "FSM_BASE_URL",
         "FSM_API_TOKEN",
+        "AUTOMATION_WEBHOOK_URL",
+        "AUTOMATION_WEBHOOK_SECRET",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)  # so a developer's .env is not picked up
@@ -74,7 +76,7 @@ def test_rejects_other_databases(monkeypatch: pytest.MonkeyPatch) -> None:
         load_settings()
 
 
-def test_openai_provider_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+def set_required(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db/app")
     monkeypatch.setenv("FSM_WEBHOOK_SECRET", "s" * 32)
     monkeypatch.setenv("CAPTURE_LINK_SECRET", "c" * 32)
@@ -82,6 +84,19 @@ def test_openai_provider_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SESSION_SECRET", "x" * 32)
     monkeypatch.setenv("FSM_BASE_URL", "http://fsm.test")
     monkeypatch.setenv("FSM_API_TOKEN", "t" * 16)
+
+
+def test_openai_provider_needs_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_required(monkeypatch)
     monkeypatch.setenv("AI_PROVIDER", "openai")
     with pytest.raises(ConfigError, match=r"OPENAI_API_KEY is required when AI_PROVIDER is openai"):
         load_settings()
+
+
+def test_automation_webhook_url_needs_a_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_required(monkeypatch)
+    monkeypatch.setenv("AUTOMATION_WEBHOOK_URL", "https://hooks.example.test/x")
+    with pytest.raises(ConfigError, match="AUTOMATION_WEBHOOK_SECRET is required"):
+        load_settings()
+    monkeypatch.setenv("AUTOMATION_WEBHOOK_SECRET", "w" * 32)
+    assert load_settings().automation_webhook_url is not None

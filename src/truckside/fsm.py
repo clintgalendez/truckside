@@ -9,20 +9,10 @@ from typing import Any
 import httpx2
 import structlog
 
+from truckside.outbound import json_bytes, post_json
 from truckside.review import FinalCloseout
 
 log = structlog.get_logger(__name__)
-
-# 408 timeout, 409 a request with the same key is still in flight, 429 rate limited.
-RETRYABLE_STATUSES = frozenset({408, 409, 429})
-
-
-class TransientFsmError(Exception):
-    """Worth retrying: the FSM was unreachable, slow, overloaded or erroring."""
-
-
-class PermanentFsmError(Exception):
-    """The FSM rejected the request; retrying the same request will not help."""
 
 
 class FieldServiceClient:
@@ -57,20 +47,11 @@ class FieldServiceClient:
             )
 
     def _post(self, path: str, body: dict[str, Any], idempotency_key: str) -> None:
-        try:
-            response = self._http.post(
-                path, json=body, headers={"Idempotency-Key": idempotency_key}
-            )
-        except httpx2.TransportError as exc:  # connection refused, DNS, timeouts
-            raise TransientFsmError(f"POST {path}: {type(exc).__name__}") from exc
-        if response.is_success:
-            replayed = response.headers.get("Idempotent-Replayed") == "true"
-            log.info("fsm_write", path=path, status=response.status_code, replayed=replayed)
-            return
-        detail = f"POST {path}: HTTP {response.status_code}: {response.text[:200]}"
-        if response.status_code >= 500 or response.status_code in RETRYABLE_STATUSES:
-            raise TransientFsmError(detail)
-        raise PermanentFsmError(detail)
+        response = post_json(
+            self._http, path, content=json_bytes(body), headers={"Idempotency-Key": idempotency_key}
+        )
+        replayed = response.headers.get("Idempotent-Replayed") == "true"
+        log.info("fsm_write", path=path, status=response.status_code, replayed=replayed)
 
 
 def make_fsm_client(base_url: str, token: str, timeout: float) -> FieldServiceClient:

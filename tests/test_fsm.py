@@ -7,8 +7,9 @@ from fastapi.testclient import TestClient
 
 from tests.conftest import FSM_API_TOKEN
 from truckside.ai import Equipment, FollowUp, Part
-from truckside.fsm import FieldServiceClient, PermanentFsmError, TransientFsmError
+from truckside.fsm import FieldServiceClient
 from truckside.fsm_sandbox import create_sandbox, load_token
+from truckside.outbound import PermanentSyncError, TransientSyncError
 from truckside.review import FinalCloseout
 
 FINAL = FinalCloseout(
@@ -92,7 +93,7 @@ def test_requests_carry_stable_idempotency_keys() -> None:
 
 @pytest.mark.parametrize("status", [500, 502, 503, 408, 409, 429])
 def test_server_errors_and_throttling_are_transient(status: int) -> None:
-    with pytest.raises(TransientFsmError, match=f"HTTP {status}"):
+    with pytest.raises(TransientSyncError, match=f"HTTP {status}"):
         mocked(lambda _: httpx2.Response(status, text="busy")).sync_closeout(7, "WO-1", FINAL)
 
 
@@ -100,14 +101,14 @@ def test_network_errors_are_transient() -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ConnectTimeout("timed out", request=request)
 
-    with pytest.raises(TransientFsmError, match="ConnectTimeout"):
+    with pytest.raises(TransientSyncError, match="ConnectTimeout"):
         mocked(handler).sync_closeout(7, "WO-1", FINAL)
 
 
 def test_unknown_work_order_is_a_permanent_error_with_a_readable_reason(
     sandbox: TestClient,
 ) -> None:
-    with pytest.raises(PermanentFsmError) as error:
+    with pytest.raises(PermanentSyncError) as error:
         FieldServiceClient(sandbox).sync_closeout(7, "WO-404", FINAL)
     assert str(error.value).startswith("POST /work-orders/WO-404/notes: HTTP 404:")
     assert "Work order not found" in str(error.value)
@@ -115,7 +116,7 @@ def test_unknown_work_order_is_a_permanent_error_with_a_readable_reason(
 
 def test_wrong_token_is_a_permanent_error(sandbox: TestClient) -> None:
     sandbox.headers["Authorization"] = "Bearer wrong"
-    with pytest.raises(PermanentFsmError, match="HTTP 401"):
+    with pytest.raises(PermanentSyncError, match="HTTP 401"):
         FieldServiceClient(sandbox).sync_closeout(7, "WO-1", FINAL)
 
 
