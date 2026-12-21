@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Browser tests with Playwright: the capture-to-sync journey, axe-core WCAG 2.2 AA checks on
+  every page and state, and keyboard-only sign-in, capture and approval; run in CI with traces.
 - One-command local stack: `make up` builds a non-root image and starts PostgreSQL, the app,
   the worker and the FSM sandbox with synthetic demo data (`truckside seed`, safe to repeat);
   `make automation` adds n8n with the example workflow. CI builds and starts the same stack.

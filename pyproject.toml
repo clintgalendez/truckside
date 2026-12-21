@@ -25,9 +25,11 @@ truckside = "truckside.cli:main"
 
 [dependency-groups]
 dev = [
+    "axe-playwright-python>=0.1.10",
     "httpx2>=2.18.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "pytest-playwright>=0.10.0",
     "ruff>=0.17.8",
 ]
 
@@ -53,11 +55,21 @@ plugins = ["pydantic.mypy"]
 python_version = "3.15"
 files = ["src", "tests"]
 
+[[tool.mypy.overrides]]
+module = ["axe_playwright_python.*"]  # ships no type information
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--strict-markers", "--strict-config", "-ra"]
+# Browser tests are opt-in: `uv run pytest -m e2e` (see CONTRIBUTING.md).
+addopts = ["--strict-markers", "--strict-config", "-ra", "-m", "not e2e"]
+markers = ["e2e: browser tests against a live stack (needs `playwright install chromium`)"]
 xfail_strict = true
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # pytest-base-url (a pytest-playwright dependency) defines a fixture the old way.
+    "ignore:Session-scoped fixtures defined as instance methods:pytest.PytestRemovedIn10Warning",
+]
 
 [tool.alembic]
 script_location = "%(here)s/src/truckside/migrations"
