@@ -8,7 +8,7 @@ import uvicorn
 from alembic import command
 from alembic.config import Config as AlembicConfig
 
-from truckside import worker
+from truckside import fsm_sandbox, worker
 from truckside.config import ConfigError, Settings, load_settings
 from truckside.logs import configure_logging
 
@@ -28,8 +28,16 @@ def main(argv: list[str] | None = None) -> None:
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
     commands.add_parser("migrate", help="apply database migrations")
-    commands.add_parser("worker", help="process queued closeouts in the background")
+    commands.add_parser("worker", help="process and sync closeouts in the background")
+    sandbox = commands.add_parser("fsm-sandbox", help="run the stand-in field service system")
+    sandbox.add_argument("--host", default="127.0.0.1")
+    sandbox.add_argument("--port", type=int, default=8090)
     args = parser.parse_args(argv)
+
+    if args.command == "fsm-sandbox":
+        # Stands in for another system, so it needs none of Truckside's settings.
+        fsm_sandbox.main(args.host, args.port)
+        return
 
     try:
         settings = load_settings()

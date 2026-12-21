@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Sync of approved closeouts to the field service system over REST (note, completion and
+  follow-up request) with idempotency keys, retries and a Retry sync action; and
+  `truckside fsm-sandbox`, an in-memory implementation of the contract for local runs and tests.
 - Office review: sign-in, a queue by status, a closeout page with the voice note, transcript,
   photos and findings beside the editable draft, approval, and retry for failed closeouts.
 - `truckside worker`: processes submitted closeouts from a PostgreSQL-backed queue with

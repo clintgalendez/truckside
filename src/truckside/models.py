@@ -85,6 +85,7 @@ class Closeout(Base):
     final: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     approved_by: Mapped[str | None] = mapped_column(String(100))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     work_order: Mapped[WorkOrder] = relationship()
     photos: Mapped[list[Photo]] = relationship(

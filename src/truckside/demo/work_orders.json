@@ -1,0 +1,50 @@
+{
+  "_comment": "Synthetic work orders for local runs. Every name and address is invented. Days are relative to the day the data is loaded.",
+  "work_orders": [
+    {
+      "id": "WO-20417",
+      "trade": "hvac",
+      "summary": "Heat pump runs but blows cold air upstairs. Customer hears a humming sound from the outdoor unit.",
+      "customer": {"name": "Rowan Ashby", "address": "14 Larch Lane, Millbrook"},
+      "technician": {"name": "Dana Okafor"},
+      "day": -1,
+      "time": "09:00"
+    },
+    {
+      "id": "WO-20418",
+      "trade": "plumbing",
+      "summary": "No hot water since last night. Gas water heater; the pilot light keeps going out.",
+      "customer": {"name": "Priya Castellano", "address": "88 Ferris Court, Millbrook"},
+      "technician": {"name": "Dana Okafor"},
+      "day": -1,
+      "time": "13:00"
+    },
+    {
+      "id": "WO-20419",
+      "trade": "electrical",
+      "summary": "Kitchen GFCI outlet trips whenever the dishwasher starts.",
+      "customer": {"name": "Tobias Wren", "address": "301 Orchard Row, Millbrook"},
+      "technician": {"name": "Lena Marsh"},
+      "day": 0,
+      "time": "10:00"
+    },
+    {
+      "id": "WO-20420",
+      "trade": "hvac",
+      "summary": "Annual furnace maintenance. Customer mentions a faint burning smell at start-up.",
+      "customer": {"name": "Imogen Saltar", "address": "7 Brookside Terrace, Millbrook"},
+      "technician": {"name": "Dana Okafor"},
+      "day": 0,
+      "time": "14:00"
+    },
+    {
+      "id": "WO-20421",
+      "trade": "plumbing",
+      "summary": "Slow drain in the upstairs bathroom sink and tub.",
+      "customer": {"name": "Hollis Grange", "address": "45 Mill Race Road, Millbrook"},
+      "technician": {"name": "Lena Marsh"},
+      "day": 1,
+      "time": "08:30"
+    }
+  ]
+}

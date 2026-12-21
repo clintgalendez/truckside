@@ -23,7 +23,9 @@ from truckside.ai import AIProvider, JobContext, PermanentAIError, TransientAIEr
 from truckside.config import Settings
 from truckside.db import make_engine, make_session_factory
 from truckside.drafting import process
+from truckside.fsm import FieldServiceClient, PermanentFsmError, TransientFsmError, make_fsm_client
 from truckside.models import Closeout, CloseoutStatus, Photo
+from truckside.review import FinalCloseout
 
 log = structlog.get_logger(__name__)
 
@@ -52,11 +54,14 @@ def claim(session: Session, pending: CloseoutStatus, working: CloseoutStatus) ->
 
     The caller commits, which makes the claim visible to other workers.
     """
+    # statement_timestamp(), not now(): now() is when the caller's transaction began, which
+    # can be well before this statement and would hide closeouts that have since become due.
+    current = func.statement_timestamp()
     due = (
         select(Closeout.id)
         .where(
-            ((Closeout.status == pending) & (Closeout.next_attempt_at <= func.now()))
-            | ((Closeout.status == working) & (Closeout.lease_expires_at < func.now()))
+            ((Closeout.status == pending) & (Closeout.next_attempt_at <= current))
+            | ((Closeout.status == working) & (Closeout.lease_expires_at < current))
         )
         .order_by(Closeout.next_attempt_at, Closeout.id)
         .limit(1)
@@ -70,7 +75,7 @@ def claim(session: Session, pending: CloseoutStatus, working: CloseoutStatus) ->
         .values(
             status=working,
             claim_token=token,
-            lease_expires_at=func.now() + LEASE,
+            lease_expires_at=current + LEASE,
             attempts=Closeout.attempts + 1,
             updated_at=func.now(),
         )
@@ -100,7 +105,8 @@ def finish(
 
     Returns the new status, or None if the claim was lost.
     """
-    retry = not isinstance(error, PermanentAIError) and claimed.attempts < MAX_ATTEMPTS
+    permanent = isinstance(error, PermanentAIError | PermanentFsmError)
+    retry = not permanent and claimed.attempts < MAX_ATTEMPTS
     status = pending if retry else CloseoutStatus.FAILED
     updated = session.execute(
         update(Closeout)
@@ -210,18 +216,73 @@ def process_one(session: Session, provider: AIProvider, media_dir: Path) -> bool
     return True
 
 
+def sync_one(session: Session, fsm: FieldServiceClient) -> bool:
+    """Claim and sync one approved closeout. Returns False when nothing was due."""
+    working = CloseoutStatus.SYNCING
+    claimed = claim(session, CloseoutStatus.APPROVED, working)
+    session.commit()
+    if claimed is None:
+        return False
+    log_ = log.bind(closeout=claimed.closeout_id, attempt=claimed.attempts)
+    closeout = session.scalars(
+        select(Closeout)
+        .where(Closeout.id == claimed.closeout_id)
+        .options(selectinload(Closeout.work_order))
+    ).one()
+    work_order = closeout.work_order.external_id
+    final = FinalCloseout.model_validate(closeout.final)
+    session.rollback()
+
+    try:
+        fsm.sync_closeout(claimed.closeout_id, work_order, final)
+    except (TransientFsmError, PermanentFsmError) as exc:
+        status = finish(session, claimed, working, exc, pending=CloseoutStatus.APPROVED)
+        session.commit()
+        log_.warning("sync_failed", error=str(exc), status=status)
+        return True
+    except Exception as exc:
+        status = finish(session, claimed, working, exc, pending=CloseoutStatus.APPROVED)
+        session.commit()
+        log_.exception("sync_crashed", status=status)
+        return True
+
+    synced = session.execute(
+        update(Closeout)
+        .where(_holding(claimed, working))
+        .values(
+            status=CloseoutStatus.SYNCED,
+            synced_at=func.now(),
+            last_error=None,
+            claim_token=None,
+            lease_expires_at=None,
+            updated_at=func.now(),
+        )
+        .returning(Closeout.id)
+    ).one_or_none()
+    session.commit()
+    if synced:
+        log_.info("sync_done", work_order=work_order)
+    else:
+        # Safe: every FSM write used an idempotency key, so the new owner's writes are no-ops.
+        log_.warning("sync_discarded", reason="claim lost; another worker owns it")
+    return True
+
+
 def run(
     sessions: sessionmaker[Session],
     provider: AIProvider,
+    fsm: FieldServiceClient,
     media_dir: Path,
     stop: threading.Event,
 ) -> None:
-    """Process until ``stop`` is set, sleeping briefly when there is nothing to do."""
+    """Process and sync until ``stop`` is set, sleeping briefly when there is nothing to do."""
     log.info("worker_started")
     while not stop.is_set():
         try:
             with sessions() as session:
-                worked = process_one(session, provider, media_dir)
+                processed = process_one(session, provider, media_dir)
+                synced = sync_one(session, fsm)
+                worked = processed or synced
         except OperationalError:
             # The database is unreachable (restart, failover). Leases cover in-flight work.
             log.exception("worker_database_unavailable")
@@ -242,7 +303,12 @@ def main(settings: Settings) -> None:
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
     engine = make_engine(settings.database_url)
+    fsm = make_fsm_client(
+        str(settings.fsm_base_url),
+        settings.fsm_api_token.get_secret_value(),
+        settings.fsm_timeout_seconds,
+    )
     try:
-        run(make_session_factory(engine), make_provider(settings), settings.media_dir, stop)
+        run(make_session_factory(engine), make_provider(settings), fsm, settings.media_dir, stop)
     finally:
         engine.dispose()

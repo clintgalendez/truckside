@@ -2,6 +2,7 @@ import threading
 from datetime import timedelta
 from pathlib import Path
 
+import httpx2
 import pytest
 from sqlalchemy import Engine, create_engine, func, select, text, update
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from truckside.ai import JobContext, PermanentAIError, PhotoFinding, TransientAI
 from truckside.config import Settings
 from truckside.db import make_session_factory
 from truckside.demo import DemoProvider
+from truckside.fsm import FieldServiceClient
 from truckside.models import Closeout, CloseoutStatus, WorkOrder
 from truckside.worker import (
     MAX_ATTEMPTS,
@@ -23,6 +25,15 @@ from truckside.worker import (
 )
 
 QUEUED, PROCESSING = CloseoutStatus.QUEUED, CloseoutStatus.PROCESSING
+
+
+def unused_fsm() -> FieldServiceClient:
+    """An FSM client for tests where nothing is approved, so nothing should call it."""
+
+    def fail(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError(f"unexpected FSM call: {request.url}")
+
+    return FieldServiceClient(httpx2.Client(transport=httpx2.MockTransport(fail)))
 
 
 def reload(session: Session, closeout: Closeout) -> Closeout:
@@ -190,7 +201,8 @@ def test_run_processes_until_stopped(
     closeout = add_closeout(session, settings, work_order)
     stop = threading.Event()
     worker = threading.Thread(
-        target=run, args=(make_session_factory(engine), DemoProvider(), settings.media_dir, stop)
+        target=run,
+        args=(make_session_factory(engine), DemoProvider(), unused_fsm(), settings.media_dir, stop),
     )
     worker.start()
     for _ in range(100):
@@ -214,7 +226,13 @@ def test_run_survives_an_unreachable_database(
     stop = threading.Event()
     worker = threading.Thread(
         target=run,
-        args=(make_session_factory(unreachable), DemoProvider(), settings.media_dir, stop),
+        args=(
+            make_session_factory(unreachable),
+            DemoProvider(),
+            unused_fsm(),
+            settings.media_dir,
+            stop,
+        ),
     )
     with capture_logs() as logs:
         worker.start()
