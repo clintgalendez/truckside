@@ -1,0 +1,202 @@
+{
+  "id": "trucksideCloseoutSynced",
+  "name": "Truckside: closeout synced",
+  "nodes": [
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0001",
+      "name": "Closeout synced",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c00aa",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "truckside",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      }
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0002",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Verifies the Truckside-Signature header over the raw request body, then parses the event.\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto and TRUCKSIDE_WEBHOOK_SECRET in n8n's environment.\nconst crypto = require('crypto');\n\nconst secret = $env.TRUCKSIDE_WEBHOOK_SECRET;\nif (!secret) throw new Error('TRUCKSIDE_WEBHOOK_SECRET is not set');\n\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst header = $input.first().json.headers['truckside-signature'] || '';\nconst parts = Object.fromEntries(\n  header.split(',').map((part) => part.trim().split('=')).filter((kv) => kv.length === 2),\n);\nconst timestamp = Number(parts.t);\nif (!Number.isInteger(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) {\n  throw new Error('Signature is missing or too old');\n}\nconst expected = crypto.createHmac('sha256', secret).update(`${timestamp}.`).update(raw).digest();\nconst given = Buffer.from(parts.v1 || '', 'hex');\nif (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {\n  throw new Error('Signature does not match');\n}\nreturn [{ json: JSON.parse(raw.toString('utf8')) }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0003",
+      "name": "Acknowledge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"received\": $json.id } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0007",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": $json.error } }}",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0004",
+      "name": "Skip repeats",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0005",
+      "name": "Follow-up needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c00c1",
+              "leftValue": "={{ $json.data.closeout.follow_up.needed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6d1e1c56-0b5a-4c47-9a0e-6a3a3c1c0006",
+      "name": "Shape follow-up task",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "// Shapes a follow-up task. Replace this node with your CRM, ticketing or email node.\nconst { data } = $input.first().json;\nconst followUp = data.closeout.follow_up;\nreturn [{\n  json: {\n    title: `Follow-up (${followUp.urgency}) for ${data.work_order}: ${data.customer.name}`,\n    details: followUp.reason,\n    address: data.customer.address,\n    source_event: $input.first().json.id,\n  },\n}];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Closeout synced": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge": {
+      "main": [
+        [
+          {
+            "node": "Skip repeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeats": {
+      "main": [
+        [
+          {
+            "node": "Follow-up needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-up needed?": {
+      "main": [
+        [
+          {
+            "node": "Shape follow-up task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
